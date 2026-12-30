@@ -1,0 +1,35 @@
+<div class="admin-frame">
+  <aside class="admin-sidebar">
+    <div class="sidebar-brand"><app-brand-mark tone="light"></app-brand-mark><span class="console-tag">OPERACIÓN DIARIA</span></div>
+    <nav class="admin-nav" aria-label="Navegación administrativa">
+      <a *ngFor="let item of navItems" [routerLink]="item.path" routerLinkActive="active" #link="routerLinkActive" [attr.aria-current]="link.isActive ? 'page' : null">
+        <span class="nav-icon"><lucide-icon [name]="item.icon" [size]="19"></lucide-icon></span>
+        <span>{{ item.label }}</span>
+        <b *ngIf="item.alert && activeAlerts > 0" aria-label="Alertas activas">{{ activeAlerts }}</b>
+      </a>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-calm" [class.urgent]="activeAlerts > 0">
+      <span><lucide-icon [name]="activeAlerts ? 'siren' : 'shield-check'" [size]="19"></lucide-icon></span>
+      <div><strong>{{ activeAlerts ? activeAlerts + ' alerta(s) requieren seguimiento' : 'Sin alertas sin resolver' }}</strong><small>{{ activeAlerts ? 'Revisa la cola de respuesta.' : 'Todos los grupos bajo control.' }}</small></div>
+    </div>
+    <div class="sidebar-user">
+      <span class="user-avatar">{{ initials }}</span>
+      <div><strong>{{ user.displayName }}</strong><small>Administración</small></div>
+      <button type="button" class="icon-btn dark" aria-label="Cerrar sesión" (click)="logout()"><lucide-icon name="log-out" [size]="18"></lucide-icon></button>
+    </div>
+  </aside>
+
+  <div class="admin-content">
+    <header class="admin-topbar">
+      <div><span class="topbar-kicker">VivaGo Experience · Cartagena</span><h2>{{ pageTitle }}</h2></div>
+      <div class="topbar-actions">
+        <span class="topbar-status" [class.offline]="!online"><i></i>{{ online ? 'Sistemas en línea' : 'Trabajando sin conexión' }}</span>
+        <button type="button" class="icon-btn" [attr.aria-label]="notificationState.soundEnabled ? 'Desactivar sonido de alertas' : 'Activar sonido de alertas'" [attr.aria-pressed]="notificationState.soundEnabled" (click)="toggleSound()"><lucide-icon [name]="notificationState.soundEnabled ? 'volume-2' : 'volume-x'" [size]="18"></lucide-icon></button>
+        <button type="button" class="btn btn-secondary btn-sm push-control" (click)="enablePush()" [disabled]="notificationState.busy || notificationState.registered" [title]="notificationState.error || pushLabel"><lucide-icon name="bell-ring" [size]="16"></lucide-icon><span>{{ pushLabel }}</span></button>
+        <span class="topbar-avatar" aria-hidden="true">{{ initials }}</span>
+      </div>
+    </header>
+    <main id="contenido-principal" class="admin-stage"><router-outlet></router-outlet></main>
+  </div>
+</div>

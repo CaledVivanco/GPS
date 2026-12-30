@@ -1,0 +1,193 @@
+<div class="tourist-shell">
+  <header class="tour-header">
+    <app-brand-mark tone="light" size="sm"></app-brand-mark>
+    <div class="header-status">
+      <span class="status-pill" [class.success]="online" [class.danger]="!online">
+        <lucide-icon [name]="online ? 'wifi' : 'wifi-off'" [size]="13"></lucide-icon>{{ online ? 'En línea' : 'Sin conexión' }}
+      </span>
+      <button type="button" class="icon-btn dark" aria-label="Salir del recorrido" (click)="leaveOpen = true"><lucide-icon name="log-out" [size]="19"></lucide-icon></button>
+    </div>
+  </header>
+
+  <div class="offline-strip" *ngIf="!online" role="status">
+    <lucide-icon name="cloud-off" [size]="18"></lucide-icon>
+    <div><strong>Estás sin Internet.</strong><span> Ves la última información guardada. Si activas SOS, quedará pendiente hasta recuperar conexión.</span></div>
+  </div>
+
+  <main id="contenido-principal" class="tour-main">
+    <div *ngIf="loading" class="loading-state"><div><span class="spinner"></span><p>Preparando tu recorrido…</p></div></div>
+
+    <ng-container *ngIf="!loading && tour">
+      <section class="welcome">
+        <div>
+          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> Recorrido en curso · {{ tour.locationLabel }}</p>
+          <h1>{{ tour.name }}</h1>
+          <p class="welcome-sub">Hola, {{ session.displayName }}. Aquí ves dónde está tu guía y cómo pedir ayuda en cualquier momento.</p>
+        </div>
+        <div class="tour-state"><span class="status-pill info"><lucide-icon name="radio" [size]="13"></lucide-icon> Grupo activo</span><small>{{ tour.participantCount || 1 }} viajeros vinculados</small></div>
+      </section>
+
+      <section class="persistent-sos" *ngIf="showSosBanner && activeSos" [class]="'persistent-sos tone-' + sosTone" role="alert">
+        <span class="sos-state-icon"><lucide-icon [name]="sosTone === 'success' ? 'check-circle-2' : 'life-buoy'" [size]="21"></lucide-icon></span>
+        <div class="sos-state-copy">
+          <strong>SOS · {{ sosStatusLabel }}</strong>
+          <span>{{ ownAlert?.assignedName ? 'Atiende ' + ownAlert?.assignedName + '. ' : '' }}{{ activeSos.detail || (ownAlert?.status === 'attending' ? 'El equipo de seguridad está en camino o coordinando contigo.' : ownAlert?.status === 'resolved' ? 'La emergencia fue marcada como resuelta.' : '') }}</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-secondary" (click)="sosModalOpen = true">Ver estado</button>
+        <button *ngIf="ownAlert?.status === 'resolved'" type="button" class="icon-btn" aria-label="Ocultar alerta resuelta" (click)="dismissResolved()"><lucide-icon name="x" [size]="17"></lucide-icon></button>
+      </section>
+
+      <section class="tour-grid" aria-label="Ubicación y ayuda">
+        <div class="map-card">
+          <app-live-map [markers]="markers" height="100%" [zoom]="16" [fitBounds]="true" [followPrimary]="true" ariaLabel="Mapa con la ubicación en tiempo real del guía y el punto de encuentro"></app-live-map>
+          <div class="map-shade" [class.faded]="fadedMap" aria-hidden="true"></div>
+          <div class="map-label"><lucide-icon name="map-pin" [size]="15"></lucide-icon> Cartagena de Indias</div>
+
+          <div class="guide-card glass">
+            <div class="guide-avatar" aria-hidden="true">{{ guideInitials }}</div>
+            <div class="guide-copy">
+              <span class="guide-role">Tu guía</span>
+              <strong>{{ tour.guideName || 'Guía por confirmar' }}</strong>
+              <span class="guide-presence"><i [class]="'presence-dot ' + locationStatus"></i>{{ locationLabel }}<ng-container *ngIf="location"> · {{ ago(location.updatedAt) }}</ng-container></span>
+            </div>
+            <a *ngIf="guideDirectionsLink" class="btn btn-gold btn-sm map-route-btn" [href]="guideDirectionsLink" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Abrir en Google Maps la ruta hasta ' + (tour.guideName || 'el guía')"><lucide-icon name="navigation" [size]="17"></lucide-icon><span>Cómo llegar</span></a>
+            <button type="button" class="btn btn-turquoise btn-sm map-chat-btn" (click)="openChat()" aria-label="Abrir chat del recorrido"><lucide-icon name="message-circle" [size]="17"></lucide-icon><span>Escribir</span></button>
+          </div>
+        </div>
+
+        <aside class="action-panel">
+          <div class="safety-card">
+            <div class="safety-head">
+              <span class="safety-ring" aria-hidden="true"><lucide-icon name="shield-check" [size]="28"></lucide-icon></span>
+              <div><p class="eyebrow on-dark">Tu red de apoyo</p><h2>¿Necesitas ayuda?</h2></div>
+            </div>
+            <p>Si te sientes en riesgo o te separaste del grupo, pulsa SOS. Compartiremos tu posición en ese momento con el equipo de seguridad; no rastreamos tu ubicación de forma continua.</p>
+            <button type="button" class="sos-big" (click)="openSos()" aria-label="Activar alerta SOS de emergencia">
+              <span class="sos-big-icon"><lucide-icon name="siren" [size]="29"></lucide-icon></span>
+              <span><strong>ACTIVAR SOS</strong><small>Alerta al equipo de seguridad</small></span>
+              <lucide-icon name="chevron-right" [size]="22" aria-hidden="true"></lucide-icon>
+            </button>
+            <div class="quick-actions">
+              <a class="quick-btn call" [href]="callLink(tour.guidePhone)" [class.disabled]="!tour.guidePhone" [attr.aria-disabled]="!tour.guidePhone">
+                <span><lucide-icon name="phone" [size]="20"></lucide-icon></span><div><strong>Llamar al guía</strong><small>{{ tour.guidePhone || 'Número no disponible' }}</small></div>
+              </a>
+              <a class="quick-btn whatsapp" [href]="whatsappLink()" target="_blank" rel="noopener noreferrer" (click)="blockOfflineWhatsApp($event)" [class.disabled]="!(tour.whatsappNumber || tour.guidePhone)">
+                <span><lucide-icon name="message-circle-more" [size]="20"></lucide-icon></span><div><strong>WhatsApp</strong><small>Escribir al guía</small></div>
+              </a>
+            </div>
+          </div>
+
+          <div class="meeting-card card">
+            <div class="meeting-icon"><lucide-icon name="flag" [size]="22"></lucide-icon></div>
+            <div>
+              <span class="eyebrow">Si te separas del grupo</span>
+              <h3>Punto de encuentro</h3>
+              <strong>{{ tour.meetingPoint.label }}</strong>
+              <p>{{ tour.meetingPoint.instructions || 'Dirígete a este punto y avísanos por el chat o llama a tu guía.' }}</p>
+              <a *ngIf="meetingDirectionsLink" class="btn btn-secondary btn-sm inline-route-btn" [href]="meetingDirectionsLink" target="_blank" rel="noopener noreferrer"><lucide-icon name="navigation" [size]="15"></lucide-icon>Abrir ruta en Google Maps</a>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="details-grid">
+        <article class="card card-pad about-card">
+          <p class="eyebrow">Sobre esta experiencia</p>
+          <h2>Un recorrido para disfrutar sin preocuparte.</h2>
+          <p>{{ tour.description || 'Tu guía te acompañará durante todo el recorrido. Mantén esta pantalla disponible para consultar su ubicación o pedir ayuda.' }}</p>
+          <div class="detail-facts">
+            <div><span class="fact-icon"><lucide-icon name="clock" [size]="18"></lucide-icon></span><span><small>Finalización estimada</small><strong>{{ formatTime(tour.endAt) }}</strong></span></div>
+            <div><span class="fact-icon"><lucide-icon name="satellite" [size]="18"></lucide-icon></span><span><small>Última señal</small><strong>{{ location ? formatTime(location.updatedAt) : 'Esperando' }}</strong></span></div>
+            <div><span class="fact-icon"><lucide-icon name="users" [size]="18"></lucide-icon></span><span><small>Grupo</small><strong>{{ tour.participantCount || 1 }} personas</strong></span></div>
+          </div>
+        </article>
+
+        <article class="card card-pad help-card">
+          <p class="eyebrow">Otros apoyos</p>
+          <h2>Líneas de ayuda</h2>
+          <div class="help-row" *ngIf="tour.emergencyContactPhone; else emergencyOnly">
+            <span class="help-avatar"><lucide-icon name="headphones" [size]="20"></lucide-icon></span>
+            <div><small>Contacto de emergencia</small><strong>{{ tour.emergencyContactName || 'VivaGo Experience' }}</strong></div>
+            <a class="btn btn-secondary btn-sm" [href]="callLink(tour.emergencyContactPhone)"><lucide-icon name="phone" [size]="16"></lucide-icon>Llamar</a>
+          </div>
+          <ng-template #emergencyOnly></ng-template>
+          <div class="help-row emergency-row">
+            <span class="help-avatar urgent"><b>123</b></span>
+            <div><small>Emergencias en Colombia</small><strong>Línea única nacional</strong></div>
+            <a class="btn btn-secondary btn-sm" href="tel:123"><lucide-icon name="phone-call" [size]="16"></lucide-icon>Llamar 123</a>
+          </div>
+          <p class="fine-print">Las llamadas pueden funcionar con cobertura de voz aunque no tengas datos. WhatsApp y el chat requieren Internet.</p>
+        </article>
+      </section>
+
+      <section class="mobile-help" aria-label="Ayuda rápida">
+        <p><strong>Tu seguridad, siempre a mano.</strong> El botón SOS envía tu ubicación disponible a la central.</p>
+      </section>
+    </ng-container>
+
+    <div *ngIf="!loading && !tour" class="empty-state card card-pad">
+      <span class="empty-icon"><lucide-icon name="wifi-off" [size]="28"></lucide-icon></span>
+      <h3>No hay datos guardados todavía</h3>
+      <p>Necesitas conectarte una vez para descargar la información del recorrido.</p>
+      <button class="btn btn-primary" (click)="leaveOpen = true">Volver al acceso</button>
+    </div>
+  </main>
+
+  <nav class="mobile-dock" *ngIf="tour" aria-label="Acciones rápidas del recorrido">
+    <a class="dock-action" [href]="callLink(tour.guidePhone)" [class.disabled]="!tour.guidePhone"><lucide-icon name="phone" [size]="21"></lucide-icon><span>Llamar</span></a>
+    <button class="dock-action" type="button" (click)="openChat()"><lucide-icon name="message-circle" [size]="21"></lucide-icon><span>Chat</span></button>
+    <button class="dock-sos" type="button" (click)="openSos()" aria-label="Activar SOS"><span><lucide-icon name="siren" [size]="26"></lucide-icon></span><strong>SOS</strong></button>
+    <a class="dock-action" [href]="whatsappLink()" target="_blank" rel="noopener noreferrer" (click)="blockOfflineWhatsApp($event)" [class.disabled]="!(tour.whatsappNumber || tour.guidePhone)"><lucide-icon name="message-circle-more" [size]="21"></lucide-icon><span>WhatsApp</span></a>
+    <button class="dock-action" type="button" (click)="leaveOpen = true"><lucide-icon name="log-out" [size]="21"></lucide-icon><span>Salir</span></button>
+  </nav>
+</div>
+
+<app-modal [open]="sosModalOpen" (closed)="closeSos()" [closeOnBackdrop]="!sosSubmitting" size="narrow" eyebrow="Ayuda inmediata" [title]="activeSos ? 'Estado de tu SOS' : '¿Necesitas ayuda ahora?'">
+  <ng-container *ngIf="!activeSos">
+    <div class="sos-dialog-hero"><span><lucide-icon name="siren" [size]="32"></lucide-icon></span><p>Crearemos una alerta prioritaria para el equipo de seguridad de <strong>{{ tour?.name }}</strong>.</p></div>
+    <ul class="sos-checklist">
+      <li><lucide-icon name="check" [size]="17"></lucide-icon>Intentaremos incluir tu ubicación en este momento.</li>
+      <li><lucide-icon name="check" [size]="17"></lucide-icon>Tu guía y el personal autorizado verán la alerta.</li>
+      <li><lucide-icon name="check" [size]="17"></lucide-icon>Si no hay Internet, quedará guardada y se reintentará al reconectar.</li>
+    </ul>
+    <div class="field">
+      <label for="sos-message">¿Qué está pasando? <span class="muted">(opcional)</span></label>
+      <textarea id="sos-message" class="textarea" [(ngModel)]="sosMessage" maxlength="280" placeholder="Ej.: Me separé del grupo, estoy frente a la iglesia…"></textarea>
+    </div>
+    <p class="fine-print sos-privacy"><lucide-icon name="lock-keyhole" [size]="14"></lucide-icon> Solo compartiremos una posición puntual al activar el SOS. El turista nunca transmite ubicación continua.</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" (click)="closeSos()" [disabled]="sosSubmitting">Cancelar</button>
+      <button type="button" class="btn btn-danger btn-lg" (click)="confirmSos()" [disabled]="sosSubmitting">
+        <span class="spinner light" *ngIf="sosSubmitting"></span><lucide-icon *ngIf="!sosSubmitting" name="siren" [size]="20"></lucide-icon>
+        {{ sosSubmitting ? 'Preparando alerta…' : 'Sí, enviar SOS' }}
+      </button>
+    </div>
+  </ng-container>
+  <ng-container *ngIf="activeSos">
+    <div [class]="'sos-status-panel tone-' + sosTone" role="status">
+      <span class="sos-status-icon"><lucide-icon [name]="sosTone === 'success' ? 'check-circle-2' : sosTone === 'danger' ? 'circle-alert' : 'radio'" [size]="30"></lucide-icon></span>
+      <div><strong>{{ sosStatusLabel }}</strong><p>{{ activeSos.detail || (ownAlert?.status === 'attending' ? (ownAlert?.assignedName || 'El equipo') + ' está atendiendo tu alerta.' : '') }}</p></div>
+    </div>
+    <div class="sos-meta">
+      <div><span class="data-label">Hora original</span><strong>{{ formatTime(activeSos.createdAt) }} · {{ ago(activeSos.createdAt) }}</strong></div>
+      <div><span class="data-label">Ubicación compartida</span><strong>{{ activeSos.hasLocation ? 'Sí, en el momento del SOS' : 'No disponible' }}</strong></div>
+      <div><span class="data-label">Responsable</span><strong>{{ ownAlert?.assignedName || 'Por asignar' }}</strong></div>
+    </div>
+    <div class="form-error" role="alert" *ngIf="activeSos.delivery === 'failed'"><lucide-icon name="triangle-alert" [size]="18"></lucide-icon><span>La alerta no pudo llegar al servidor. Llama al guía o al 123 mientras buscas conexión.</span></div>
+    <div class="dialog-actions single">
+      <button type="button" class="btn btn-primary" (click)="closeSos()" [disabled]="sosSubmitting">Volver a mi recorrido</button>
+    </div>
+  </ng-container>
+</app-modal>
+
+<app-modal [open]="chatOpen" (closed)="chatOpen = false" title="Hablemos" eyebrow="Apoyo del grupo" size="normal">
+  <app-tour-chat *ngIf="chatOpen" [tourId]="session.tourId" [senderUid]="session.uid" [senderName]="session.displayName" senderRole="tourist" [disabled]="!online"></app-tour-chat>
+</app-modal>
+
+<app-modal [open]="leaveOpen" (closed)="leaveOpen = false" title="¿Salir de este recorrido?" eyebrow="Cerrar sesión temporal" size="narrow">
+  <p class="muted">Tu acceso temporal se cerrará en este dispositivo. Si aún estás con el grupo, puedes volver a unirte con el código vigente que te muestre tu guía.</p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-secondary" (click)="leaveOpen = false" [disabled]="leaving">Quedarme</button>
+    <button type="button" class="btn btn-danger" (click)="leave()" [disabled]="leaving"><span class="spinner light" *ngIf="leaving"></span>{{ leaving ? 'Saliendo…' : 'Sí, salir' }}</button>
+  </div>
+</app-modal>

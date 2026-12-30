@@ -1,0 +1,141 @@
+<div class="guide-shell">
+  <header class="guide-header">
+    <app-brand-mark tone="light" size="sm"></app-brand-mark>
+    <div class="guide-user">
+      <span class="status-pill" [class.success]="online" [class.danger]="!online"><lucide-icon [name]="online ? 'wifi' : 'wifi-off'" [size]="13"></lucide-icon>{{ online ? 'En línea' : 'Sin conexión' }}</span>
+      <span class="user-chip"><strong>{{ user.displayName }}</strong><small>Guía</small></span>
+      <button type="button" class="icon-btn dark" aria-label="Cerrar sesión" (click)="logout()"><lucide-icon name="log-out" [size]="19"></lucide-icon></button>
+    </div>
+  </header>
+
+  <main id="contenido-principal" class="guide-main">
+    <div class="guide-intro">
+      <div><p class="eyebrow on-dark">Modo guía · Operación en campo</p><h1>Tu grupo, <em>en movimiento.</em></h1></div>
+      <p>Una sola decisión importante: compartir tu ubicación mientras el recorrido esté activo. Todo lo demás queda visible de un vistazo.</p>
+    </div>
+
+    <div *ngIf="loading" class="loading-state pending-light"><span class="spinner"></span></div>
+    <app-empty-state *ngIf="!loading && !tours.length" class="guide-empty card" icon="route" title="Aún no tienes recorridos asignados" body="Cuando administración te asigne un recorrido, aparecerá aquí automáticamente. No necesitas actualizar la página."></app-empty-state>
+
+    <ng-container *ngIf="!loading && tours.length && selected">
+      <section class="tour-switcher" aria-label="Recorridos asignados">
+        <button type="button" *ngFor="let tour of tours" [class.active]="tour.id === selected.id" (click)="selectTour(tour.id)" [attr.aria-pressed]="tour.id === selected.id">
+          <span class="tour-switch-icon"><lucide-icon [name]="tour.status === 'active' ? 'radio' : 'calendar-days'" [size]="18"></lucide-icon></span>
+          <span class="tour-switch-copy"><strong>{{ tour.name }}</strong><small>{{ tourStatusLabel(tour) }} · {{ clock(tour.startAt) }}</small></span>
+          <span class="switch-arrow"><lucide-icon name="chevron-right" [size]="18"></lucide-icon></span>
+        </button>
+      </section>
+
+      <section class="field-grid">
+        <article [class]="'gps-console tone-' + gpsTone">
+          <div class="console-top">
+            <div class="selected-tour">
+              <p class="eyebrow">Recorrido seleccionado</p>
+              <h2>{{ selected.name }}</h2>
+              <p><lucide-icon name="map-pin" [size]="15"></lucide-icon>{{ selected.locationLabel }} <span>·</span> Operación en curso</p>
+            </div>
+            <span class="status-pill" [class.success]="selected.status === 'active'" [class.info]="selected.status === 'scheduled'" [class.neutral]="selected.status !== 'active' && selected.status !== 'scheduled'">{{ tourStatusLabel(selected) }}</span>
+          </div>
+
+          <div class="gps-stage">
+            <div class="signal-visual" [class.active]="gps.status === 'live'" [class.paused]="gps.status === 'paused'" aria-hidden="true">
+              <span class="signal-ring ring-1"></span><span class="signal-ring ring-2"></span><span class="signal-ring ring-3"></span>
+              <span class="signal-core"><lucide-icon [name]="gps.status === 'live' ? 'satellite' : gps.status === 'paused' ? 'pause' : gps.status === 'requesting' ? 'loader-circle' : gps.status === 'offline' ? 'wifi-off' : gps.status === 'permission-denied' ? 'map-pin' : 'radio-tower'" [size]="44"></lucide-icon></span>
+            </div>
+            <div class="gps-status-copy">
+              <span class="gps-kicker">{{ transmittingThisTour ? 'Estado de tu transmisión' : 'Control de ubicación' }}</span>
+              <h3>{{ transmittingThisTour ? gpsTitle : selected.status === 'active' ? 'Listo para salir' : 'Aún no puedes transmitir' }}</h3>
+              <p>{{ transmittingThisTour ? gpsCaption : selected.status === 'active' ? 'El recorrido está activo. Pulsa Iniciar GPS para que tus turistas puedan ver tu ubicación.' : 'Administración debe iniciar este recorrido antes de habilitar el GPS.' }}</p>
+              <p class="gps-error" role="alert" *ngIf="transmittingThisTour && gps.error"><lucide-icon name="triangle-alert" [size]="16"></lucide-icon>{{ gps.error }}</p>
+            </div>
+          </div>
+
+          <div class="gps-controls">
+            <button type="button" class="gps-main-btn" [disabled]="!canStart && gps.status !== 'live'" (click)="controlGps()">
+              <span><lucide-icon [name]="primaryControlIcon" [size]="23"></lucide-icon></span>
+              <div><strong>{{ primaryControlLabel }}</strong><small>{{ gps.status === 'live' ? 'Tus turistas te están viendo' : selected.status === 'active' ? 'Comparte solo durante el recorrido' : 'Esperando inicio' }}</small></div>
+            </button>
+            <button type="button" class="btn btn-outline-light stop-btn" *ngIf="transmittingThisTour" (click)="stopGps()"><lucide-icon name="square" [size]="16"></lucide-icon>Detener</button>
+          </div>
+
+          <div class="gps-metrics">
+            <div><span class="metric-icon"><lucide-icon name="crosshair" [size]="18"></lucide-icon></span><span><small>Precisión</small><strong>{{ lastLocation?.accuracy ? '±' + (lastLocation?.accuracy | number:'1.0-0') + ' m' : '—' }}</strong></span></div>
+            <div><span class="metric-icon"><lucide-icon name="clock" [size]="18"></lucide-icon></span><span><small>Último envío</small><strong>{{ lastLocation ? clock(lastLocation.updatedAt) : 'Sin envíos' }}</strong></span></div>
+            <div><span class="metric-icon"><lucide-icon name="users" [size]="18"></lucide-icon></span><span><small>Grupo</small><strong>{{ selected.participantCount || participants.length }} vinculados</strong></span></div>
+          </div>
+        </article>
+
+        <aside class="field-side">
+          <article class="code-card">
+            <div class="between"><div><p class="eyebrow">Acceso del grupo</p><h3>Código temporal</h3></div><span class="code-timer" [class.expired]="codeExpired"><lucide-icon name="timer" [size]="15"></lucide-icon>{{ codeExpired ? 'Vencido' : codeRemaining }}</span></div>
+            <div class="code-display" *ngIf="secret && !codeExpired; else noCode"><span *ngFor="let digit of secret.code.split('')">{{ digit }}</span></div>
+            <ng-template #noCode><div class="code-display empty"><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span><span>—</span></div></ng-template>
+            <p class="code-help" *ngIf="selected.status === 'active'">{{ codeExpired ? 'El código venció. Genera uno nuevo para que puedan unirse.' : 'Dilo en voz alta o compártelo solo con tu grupo. Cambia automáticamente cada 15 minutos.' }}</p>
+            <p class="code-help" *ngIf="selected.status !== 'active'">Se creará automáticamente cuando administración inicie el recorrido.</p>
+            <div class="code-actions" *ngIf="selected.status === 'active'">
+              <button type="button" class="btn btn-primary btn-sm" (click)="copyCode()" [disabled]="!secret || codeExpired"><lucide-icon name="copy" [size]="16"></lucide-icon>Copiar</button>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="shareCode()" [disabled]="!secret || codeExpired"><lucide-icon name="share-2" [size]="16"></lucide-icon>Compartir</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="rotateCode()" [disabled]="rotatingCode" aria-label="Generar un código nuevo"><lucide-icon name="refresh-cw" [size]="16"></lucide-icon>{{ rotatingCode ? '…' : 'Nuevo' }}</button>
+            </div>
+          </article>
+
+          <article class="map-field">
+            <app-live-map [markers]="markers" height="255px" [zoom]="16" [fitBounds]="true" [followPrimary]="true" ariaLabel="Mapa del recorrido con tu posición y las alertas"></app-live-map>
+            <div class="map-field-caption"><span class="live-dot" *ngIf="gps.status === 'live'"></span><span><strong>{{ lastLocationFresh ? 'Posición visible por el grupo' : lastLocation ? 'Última posición conocida' : 'Mapa listo para tu señal' }}</strong><small>{{ lastLocation ? ago(lastLocation.updatedAt) : 'Inicia el GPS para aparecer aquí' }}</small></span></div>
+          </article>
+        </aside>
+      </section>
+
+      <section class="guide-lower">
+        <article class="guide-alerts card">
+          <div class="lower-head">
+            <div><p class="eyebrow">Atención del grupo</p><h2>Alertas SOS</h2></div>
+            <span class="status-pill" [class.danger]="unresolvedAlerts.length > 0" [class.success]="unresolvedAlerts.length === 0">{{ unresolvedAlerts.length ? unresolvedAlerts.length + ' por revisar' : 'Sin alertas activas' }}</span>
+          </div>
+          <div *ngIf="!unresolvedAlerts.length" class="alerts-calm"><span><lucide-icon name="shield-check" [size]="25"></lucide-icon></span><div><strong>Todo tranquilo por ahora.</strong><p>Si un turista activa SOS, la alerta sonará visualmente aquí y la central de seguridad la asumirá.</p></div></div>
+          <div class="alert-list" *ngIf="unresolvedAlerts.length">
+            <article *ngFor="let alert of unresolvedAlerts" class="guide-alert">
+              <span class="alert-siren"><lucide-icon name="siren" [size]="21"></lucide-icon></span>
+              <div class="alert-main"><div class="alert-title"><strong>{{ alert.touristName }}</strong><span [class]="'status-pill ' + (alert.status === 'pending' ? 'danger' : alert.status === 'attending' ? 'warning' : 'info')">{{ alert.status === 'pending' ? 'Pendiente' : SOS_STATUS_LABEL[alert.status] }}</span></div><p>{{ alert.message || 'Solicita ayuda inmediata.' }}</p><small>{{ ago(alert.createdAt) }} · {{ alert.hasLocation ? 'Ubicación disponible en el mapa' : 'Sin ubicación automática' }}<ng-container *ngIf="alert.assignedName"> · Responsable: {{ alert.assignedName }}</ng-container></small></div>
+              <div class="guide-alert-actions">
+                <a *ngIf="alert.hasLocation && alert.lat && alert.lng" class="btn btn-primary btn-sm" [href]="directionsLink(alert)" target="_blank" rel="noopener noreferrer"><lucide-icon name="navigation" [size]="16"></lucide-icon>Cómo llegar</a>
+                <button type="button" class="btn btn-secondary btn-sm" (click)="acknowledge(alert)" [disabled]="alert.status !== 'pending' || acknowledgingId === alert.id"><lucide-icon name="eye" [size]="16"></lucide-icon>{{ acknowledgingId === alert.id ? '…' : alert.status === 'pending' ? 'Confirmar recepción' : 'Recibida' }}</button>
+              </div>
+            </article>
+          </div>
+        </article>
+
+        <div class="guide-tools">
+          <button type="button" card class="tool-card" (click)="chatOpen = true"><span class="tool-icon"><lucide-icon name="message-circle-more" [size]="24"></lucide-icon></span><span><strong>Mensajes del grupo</strong><small>Lee y responde a todos los turistas y al staff.</small></span><lucide-icon name="chevron-right" [size]="19"></lucide-icon></button>
+          <button type="button" card class="tool-card" (click)="participantsOpen = true"><span class="tool-icon gold"><lucide-icon name="users-round" [size]="24"></lucide-icon></span><span><strong>Ver participantes</strong><small>{{ participants.length }} turistas vinculados en este momento.</small></span><lucide-icon name="chevron-right" [size]="19"></lucide-icon></button>
+          <button type="button" card class="tool-card" (click)="openMeetingModal()" [disabled]="selected.status !== 'active'"><span class="tool-icon flag"><lucide-icon name="flag" [size]="24"></lucide-icon></span><span><strong>Punto de encuentro</strong><small>{{ selected.meetingPoint.label }} · Toca para usar tu ubicación actual si alguien se pierde.</small></span><lucide-icon name="chevron-right" [size]="19"></lucide-icon></button>
+        </div>
+      </section>
+    </ng-container>
+  </main>
+</div>
+
+<app-modal [open]="chatOpen" (closed)="chatOpen = false" eyebrow="Canal operativo" title="Comunicación del recorrido">
+  <app-tour-chat *ngIf="chatOpen && selected" [tourId]="selected.id" [senderUid]="user.uid" [senderName]="user.displayName" senderRole="guide" [disabled]="!online"></app-tour-chat>
+</app-modal>
+
+<app-modal [open]="participantsOpen" (closed)="participantsOpen = false" eyebrow="Grupo vinculado" [title]="selected?.name || 'Participantes'">
+  <div class="participant-list" *ngIf="participants.length; else noParticipants">
+    <div *ngFor="let participant of participants; let index = index" class="participant-row">
+      <span class="participant-avatar">{{ participant.displayName.slice(0, 1).toUpperCase() }}</span>
+      <div><strong>{{ participant.displayName }}</strong><small>Se unió {{ ago(participant.joinedAt) }}</small></div>
+      <span class="chip success">Activo</span>
+    </div>
+  </div>
+  <ng-template #noParticipants><app-empty-state icon="users" title="Aún no hay turistas vinculados" body="Comparte el código temporal cuando el recorrido esté activo. Los ingresos aparecerán en tiempo real."></app-empty-state></ng-template>
+</app-modal>
+
+<app-modal [open]="meetingModalOpen" (closed)="meetingModalOpen = false" eyebrow="Ayuda para reencontrarse" title="Actualizar punto de encuentro" size="narrow" [closeOnBackdrop]="!savingMeeting">
+  <div class="meeting-dialog-help"><span><lucide-icon name="flag" [size]="23"></lucide-icon></span><p>Usaremos <strong>tu ubicación actual</strong> como punto de encuentro. Es útil cuando un turista se pierde: podrá abrir la ruta en Google Maps hasta donde estás.</p></div>
+  <div class="meeting-dialog-fields">
+    <div class="field"><label for="guide-meeting-label">Nombre fácil de reconocer</label><input id="guide-meeting-label" class="input" [(ngModel)]="meetingLabel" maxlength="120" placeholder="Ej.: Estoy en la Plaza de la Catedral"></div>
+    <div class="field"><label for="guide-meeting-help">Indicación para el turista</label><textarea id="guide-meeting-help" class="textarea" [(ngModel)]="meetingInstructions" maxlength="500" placeholder="Ej.: Camina hasta mi marcador; te espero en la entrada principal."></textarea></div>
+  </div>
+  <p class="form-error" role="alert" *ngIf="meetingError"><lucide-icon name="circle-alert" [size]="17"></lucide-icon><span>{{ meetingError }}</span></p>
+  <div class="meeting-dialog-actions"><button type="button" class="btn btn-secondary" (click)="meetingModalOpen = false" [disabled]="savingMeeting">Cancelar</button><button type="button" class="btn btn-primary btn-lg" (click)="saveMeetingPoint()" [disabled]="savingMeeting || meetingLabel.trim().length < 2"><span class="spinner light" *ngIf="savingMeeting"></span><lucide-icon *ngIf="!savingMeeting" name="locate-fixed" [size]="18"></lucide-icon>{{ savingMeeting ? 'Obteniendo ubicación…' : 'Usar mi ubicación actual' }}</button></div>
+</app-modal>

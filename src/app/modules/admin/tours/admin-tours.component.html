@@ -1,0 +1,50 @@
+<div class="tours-page">
+  <div class="page-heading"><div><p class="eyebrow">Operación de experiencias</p><h1>Recorridos</h1><p>Programa, asigna y supervisa cada experiencia. Un recorrido nuevo nace programado y se activa cuando estás listo.</p></div><button type="button" class="btn btn-primary btn-lg" (click)="openCreate()"><lucide-icon name="plus" [size]="19"></lucide-icon>Nuevo recorrido</button></div>
+
+  <section class="tour-tools card">
+    <div class="search-box"><lucide-icon name="search" [size]="18"></lucide-icon><label class="sr-only" for="tour-search">Buscar recorridos</label><input id="tour-search" type="search" [(ngModel)]="search" placeholder="Buscar por nombre, destino o guía…"></div>
+    <div class="filter-chips" role="tablist" aria-label="Filtrar por estado"><button type="button" *ngFor="let status of statuses" role="tab" [attr.aria-selected]="statusFilter === status" [class.active]="statusFilter === status" (click)="statusFilter = status">{{ statusFilterLabel(status) }} <b>{{ count(status) }}</b></button></div>
+  </section>
+
+  <div *ngIf="loading" class="loading-state"><span class="spinner"></span></div>
+  <section *ngIf="!loading" class="tours-card card">
+    <div class="table-head"><span>Experiencia</span><span>Guía responsable</span><span>Programación</span><span>Grupo</span><span>Estado</span><span class="sr-only">Acciones</span></div>
+    <article class="tour-row" *ngFor="let tour of filteredTours; trackBy: trackTour">
+      <div class="tour-identity"><span class="tour-monogram">{{ tour.name.slice(0,1).toUpperCase() }}</span><div><a [routerLink]="['/admin/recorridos', tour.id]">{{ tour.name }}</a><p><lucide-icon name="map-pin" [size]="13"></lucide-icon>{{ tour.locationLabel }}</p></div></div>
+      <div class="cell guide-cell"><span class="guide-avatar">{{ tour.guideName.slice(0,1) || '?' }}</span><div><strong>{{ tour.guideName || 'Sin asignar' }}</strong><small>{{ tour.guidePhone || 'Sin teléfono' }}</small></div></div>
+      <div class="cell schedule-cell"><strong>{{ formatDate(tour.startAt) }}</strong><small>hasta {{ formatTime(tour.endAt) }}</small></div>
+      <div class="cell group-cell"><lucide-icon name="users" [size]="16"></lucide-icon><div><strong>{{ tour.participantCount || 0 }}</strong><small>turistas</small></div></div>
+      <div class="cell status-cell"><span [class]="'status-pill ' + statusTone(tour.status)">{{ statusLabel(tour.status) }}</span></div>
+      <div class="row-actions"><button type="button" class="icon-btn" aria-label="Editar datos del recorrido" (click)="openEdit(tour)" [disabled]="tour.status === 'completed' || tour.status === 'cancelled'"><lucide-icon name="pencil" [size]="17"></lucide-icon></button><a class="icon-btn" [routerLink]="['/admin/recorridos', tour.id]" [attr.aria-label]="'Abrir detalle de ' + tour.name"><lucide-icon name="chevron-right" [size]="19"></lucide-icon></a></div>
+    </article>
+    <app-empty-state *ngIf="!filteredTours.length" icon="route" title="No encontramos recorridos con ese filtro" body="Prueba otra búsqueda o crea un recorrido nuevo para empezar a organizar la operación."><button type="button" class="btn btn-secondary btn-sm" (click)="search = ''; statusFilter = 'all'">Limpiar filtros</button></app-empty-state>
+  </section>
+</div>
+
+<app-modal [open]="formOpen" (closed)="formOpen = false" [title]="editing ? 'Editar recorrido' : 'Nuevo recorrido'" [eyebrow]="editing ? 'Actualizar experiencia' : 'Programar experiencia'" size="wide" [closeOnBackdrop]="!saving">
+  <form (ngSubmit)="save()" novalidate>
+    <div class="simple-form-intro"><span><lucide-icon name="sparkles" [size]="21"></lucide-icon></span><p><strong>Solo necesitas estos datos para empezar.</strong> Las fechas ya vienen preparadas y el guía podrá actualizar el punto de encuentro con su ubicación cuando esté en el recorrido.</p></div>
+    <fieldset class="form-section"><legend>Datos principales</legend><div class="form-grid">
+      <div class="field span-2"><label for="tour-name">1. ¿Cómo se llama el recorrido?</label><input id="tour-name" class="input input-lg-simple" name="name" [(ngModel)]="model.name" maxlength="120" placeholder="Ej.: City Tour Cartagena" required></div>
+      <div class="field span-2"><label for="tour-guide">2. ¿Quién será el guía?</label><select id="tour-guide" class="select input-lg-simple" name="guideId" [(ngModel)]="model.guideId" [disabled]="editing?.status === 'active'" required><option value="" disabled>Selecciona una persona</option><option *ngFor="let guide of guides" [value]="guide.uid">{{ guide.displayName }}</option></select><small *ngIf="!guides.length">Primero crea un guía en <a routerLink="/admin/equipo" class="text-link">Personal</a>.</small></div>
+      <div class="field span-2"><label for="meeting-label">3. ¿Dónde se encuentran si alguien se pierde?</label><input id="meeting-label" class="input input-lg-simple" name="meetingLabel" [(ngModel)]="model.meetingLabel" maxlength="120" placeholder="Ej.: Torre del Reloj, entrada principal" required><small>Puede ser un lugar conocido. El guía podrá cambiarlo después por su ubicación actual.</small></div>
+      <div class="field"><label for="tour-start">Inicio aproximado</label><input id="tour-start" class="input" type="datetime-local" name="startAt" [(ngModel)]="model.startAt" required><small>Ya está sugerido; normalmente no necesitas cambiarlo.</small></div>
+      <div class="field"><label for="tour-end">Finalización aproximada</label><input id="tour-end" class="input" type="datetime-local" name="endAt" [(ngModel)]="model.endAt" required></div>
+    </div></fieldset>
+    <details class="optional-tour-fields">
+      <summary><span><strong>Más opciones</strong><small>Descripción, WhatsApp, contacto de emergencia y coordenadas exactas</small></span><lucide-icon name="chevron-down" [size]="20"></lucide-icon></summary>
+      <div class="form-grid">
+        <div class="field"><label for="tour-location">Ciudad o zona</label><input id="tour-location" class="input" name="locationLabel" [(ngModel)]="model.locationLabel" maxlength="100" placeholder="Cartagena de Indias"></div>
+        <div class="field"><label for="tour-whatsapp">WhatsApp del guía o apoyo</label><input id="tour-whatsapp" class="input" type="tel" name="whatsappNumber" [(ngModel)]="model.whatsappNumber" maxlength="25" placeholder="+57 300 000 0000"></div>
+        <div class="field span-2"><label for="tour-description">Descripción para el turista</label><textarea id="tour-description" class="textarea" name="description" [(ngModel)]="model.description" maxlength="1000" placeholder="Qué vivirá el grupo, recomendaciones y contexto breve…"></textarea></div>
+        <div class="field"><label for="emergency-name">Contacto de emergencia</label><input id="emergency-name" class="input" name="emergencyContactName" [(ngModel)]="model.emergencyContactName" maxlength="100" placeholder="Central VivaGo Experience"></div>
+        <div class="field"><label for="emergency-phone">Teléfono de emergencia</label><input id="emergency-phone" class="input" type="tel" name="emergencyContactPhone" [(ngModel)]="model.emergencyContactPhone" maxlength="25" placeholder="+57 300 000 0000"></div>
+        <div class="field span-2"><label for="meeting-instructions">Indicaciones adicionales</label><textarea id="meeting-instructions" class="textarea" name="meetingInstructions" [(ngModel)]="model.meetingInstructions" maxlength="500" placeholder="Ej.: Espera frente al arco y escribe al guía…"></textarea></div>
+        <div class="field"><label for="meeting-lat">Latitud</label><input id="meeting-lat" class="input" type="number" step="0.000001" name="lat" [(ngModel)]="model.lat"></div>
+        <div class="field"><label for="meeting-lng">Longitud</label><input id="meeting-lng" class="input" type="number" step="0.000001" name="lng" [(ngModel)]="model.lng"></div>
+      </div>
+    </details>
+    <p class="form-error" role="alert" *ngIf="formError"><lucide-icon name="circle-alert" [size]="18"></lucide-icon><span>{{ formError }}</span></p>
+    <div class="form-actions"><button type="button" class="btn btn-secondary" (click)="formOpen = false" [disabled]="saving">Cancelar</button><button type="submit" class="btn btn-primary btn-lg" [disabled]="saving"><span class="spinner light" *ngIf="saving"></span><lucide-icon *ngIf="!saving" name="check" [size]="18"></lucide-icon>{{ saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Crear recorrido' }}</button></div>
+  </form>
+</app-modal>

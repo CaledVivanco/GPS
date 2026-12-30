@@ -1,0 +1,44 @@
+<div class="team-page">
+  <div class="team-heading"><div><p class="eyebrow">Personas que trabajan contigo</p><h1>Personal</h1><p>Crea una cuenta para cada guía o persona de seguridad. Cada una verá solamente los recorridos que le asignes.</p></div><button type="button" class="btn btn-primary btn-lg" (click)="openCreate()"><lucide-icon name="user-plus" [size]="19"></lucide-icon>Agregar persona</button></div>
+
+  <section class="team-summary" aria-label="Resumen del equipo">
+    <article class="main-count"><span><lucide-icon name="users-round" [size]="23"></lucide-icon></span><div><small>Equipo activo</small><strong>{{ activeUsers }}</strong><p>de {{ users.length }} cuentas registradas</p></div></article>
+    <article><span class="gold"><lucide-icon name="shield-check" [size]="20"></lucide-icon></span><div><small>Administración</small><strong>{{ count('admin') }}</strong></div></article>
+    <article><span class="cyan"><lucide-icon name="footprints" [size]="20"></lucide-icon></span><div><small>Guías</small><strong>{{ count('guide') }}</strong></div></article>
+    <article><span class="green"><lucide-icon name="headphones" [size]="20"></lucide-icon></span><div><small>Staff de seguridad</small><strong>{{ count('staff') }}</strong></div></article>
+  </section>
+
+  <section class="team-tools card"><div class="search-box"><lucide-icon name="search" [size]="18"></lucide-icon><label class="sr-only" for="team-search">Buscar personas</label><input id="team-search" type="search" [(ngModel)]="search" placeholder="Buscar por nombre, correo o teléfono…"></div><div class="role-tabs" role="tablist" aria-label="Filtrar por rol"><button type="button" *ngFor="let role of roles" role="tab" [attr.aria-selected]="roleFilter === role" [class.active]="roleFilter === role" (click)="roleFilter = role">{{ roleLabel(role) }} <b>{{ count(role) }}</b></button></div></section>
+
+  <div *ngIf="loading" class="loading-state"><span class="spinner"></span></div>
+  <section *ngIf="!loading" class="team-grid">
+    <article class="member-card card" *ngFor="let user of filteredUsers; trackBy: trackUser" [class.inactive]="!user.active">
+      <div class="member-top"><span class="member-avatar" [class]="'member-avatar role-' + user.role">{{ initials(user.displayName) }}</span><span [class]="'chip ' + roleTone(user.role)"><lucide-icon [name]="user.role === 'admin' ? 'shield-check' : user.role === 'guide' ? 'footprints' : 'headphones'" [size]="13"></lucide-icon>{{ user.role === 'admin' ? 'Administrador' : user.role === 'guide' ? 'Guía' : 'Staff' }}</span><span [class]="'account-state ' + (user.active ? 'active' : 'inactive')"><i></i>{{ user.active ? 'Activo' : 'Inactivo' }}</span></div>
+      <h2>{{ user.displayName }}</h2><p class="member-email"><lucide-icon name="mail" [size]="14"></lucide-icon>{{ user.email }}</p>
+      <div class="member-details"><div><small>Teléfono</small><strong>{{ user.phone || 'No registrado' }}</strong></div><div><small>Cuenta creada</small><strong>{{ ago(user.createdAt) }}</strong></div></div>
+      <div class="member-foot"><span><lucide-icon name="lock-keyhole" [size]="13"></lucide-icon>Acceso protegido</span><button type="button" class="btn btn-sm" [class.btn-secondary]="user.active" [class.btn-danger]="!user.active" (click)="askToggle(user)" [disabled]="user.uid === auth.user?.uid"><lucide-icon [name]="user.active ? 'user-x' : 'user-check'" [size]="15"></lucide-icon>{{ user.active ? 'Desactivar' : 'Reactivar' }}</button></div>
+    </article>
+    <div class="team-empty card" *ngIf="!filteredUsers.length"><app-empty-state icon="users-round" title="No hay personas con ese filtro" body="Cambia la búsqueda o el rol seleccionado para ver otras cuentas del equipo."><button type="button" class="btn btn-secondary btn-sm" (click)="search = ''; roleFilter = 'all'">Limpiar filtros</button></app-empty-state></div>
+  </section>
+
+  <section class="rbac-note"><span><lucide-icon name="shield-check" [size]="21"></lucide-icon></span><div><strong>Así funcionan los accesos</strong><p>Tú puedes administrar todo. El guía comparte su ubicación y habla con su grupo. El staff atiende emergencias de los recorridos asignados y nunca puede finalizar un recorrido.</p></div></section>
+</div>
+
+<app-modal [open]="createOpen" (closed)="createOpen = false" eyebrow="Nueva persona del equipo" title="Agregar persona" [closeOnBackdrop]="!saving">
+  <form (ngSubmit)="create()" novalidate>
+    <div class="form-grid">
+      <div class="field span-2"><label for="new-name">Nombre completo</label><input id="new-name" class="input" name="displayName" [(ngModel)]="model.displayName" maxlength="80" autocomplete="off" placeholder="Nombre y apellido" required></div>
+      <div class="field"><label for="new-email">Correo electrónico</label><input id="new-email" class="input" name="email" type="email" [(ngModel)]="model.email" maxlength="160" autocomplete="off" placeholder="persona@vivago.com" required></div>
+      <div class="field"><label for="new-phone">Teléfono / WhatsApp</label><input id="new-phone" class="input" name="phone" type="tel" [(ngModel)]="model.phone" maxlength="25" autocomplete="off" placeholder="+57 300 000 0000" required></div>
+      <div class="field"><label for="new-role">¿Qué trabajo hará?</label><select id="new-role" class="select" name="role" [(ngModel)]="model.role"><option value="guide">Guía · comparte ubicación y habla con turistas</option><option value="staff">Seguridad · atiende emergencias SOS</option><option value="admin">Administrador · puede hacer todo</option></select><small>Puedes desactivar su acceso cuando quieras.</small></div>
+      <div class="field"><label for="new-password">Contraseña temporal</label><div class="password-wrap"><input id="new-password" class="input" name="password" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="model.password" maxlength="128" autocomplete="new-password" placeholder="Mínimo 10 caracteres" required><button type="button" class="icon-btn" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"><lucide-icon [name]="showPassword ? 'eye-off' : 'eye'" [size]="17"></lucide-icon></button></div><small>Al menos 10 caracteres, una letra, un número y un símbolo. Entrégasela a la persona por un canal seguro.</small></div>
+    </div>
+    <p class="form-error" role="alert" *ngIf="formError"><lucide-icon name="circle-alert" [size]="18"></lucide-icon><span>{{ formError }}</span></p>
+    <div class="modal-actions"><button type="button" class="btn btn-secondary" (click)="createOpen = false" [disabled]="saving">Cancelar</button><button type="submit" class="btn btn-primary btn-lg" [disabled]="saving"><span class="spinner light" *ngIf="saving"></span><lucide-icon *ngIf="!saving" name="user-plus" [size]="18"></lucide-icon>{{ saving ? 'Creando cuenta…' : 'Crear cuenta' }}</button></div>
+  </form>
+</app-modal>
+
+<app-modal [open]="!!confirmUser" (closed)="confirmUser = null" size="narrow" eyebrow="Control de acceso" [title]="confirmUser?.active ? '¿Desactivar esta cuenta?' : '¿Reactivar esta cuenta?'" [closeOnBackdrop]="!toggling">
+  <div class="confirm-user" [class.reactivate]="!confirmUser?.active"><span><lucide-icon [name]="confirmUser?.active ? 'user-x' : 'user-check'" [size]="25"></lucide-icon></span><div><strong>{{ confirmUser?.displayName }}</strong><p *ngIf="confirmUser?.active">No podrá iniciar sesión y sus tokens de refresco serán revocados. Su historial y asignaciones se conservan para auditoría.</p><p *ngIf="!confirmUser?.active">Podrá iniciar sesión nuevamente con su correo y contraseña. Si olvidó la clave, puede usar recuperación desde el acceso.</p></div></div>
+  <div class="confirm-actions"><button type="button" class="btn btn-secondary" (click)="confirmUser = null" [disabled]="toggling">Volver</button><button type="button" [class]="'btn ' + (confirmUser?.active ? 'btn-danger' : 'btn-primary')" (click)="toggleActive()" [disabled]="toggling"><span class="spinner light" *ngIf="toggling"></span>{{ toggling ? 'Procesando…' : confirmUser?.active ? 'Sí, desactivar' : 'Sí, reactivar' }}</button></div>
+</app-modal>

@@ -1,0 +1,125 @@
+<main id="contenido-principal" class="access-shell">
+  <section class="story" aria-labelledby="access-hero-title">
+    <div class="story-orbit orbit-one" aria-hidden="true"></div>
+    <div class="story-orbit orbit-two" aria-hidden="true"></div>
+    <div class="story-content">
+      <app-brand-mark tone="light"></app-brand-mark>
+      <div class="story-copy">
+        <p class="eyebrow on-dark"><span class="live-dot"></span> Cartagena · acompañada en tiempo real</p>
+        <h1 id="access-hero-title">Camina tranquilo.<noscript></noscript><br><em>Tu guía está cerca.</em></h1>
+        <p class="story-lead">Ubicación en vivo, punto de encuentro y ayuda directa con el equipo de VivaGo. Todo en una sola pantalla, pensada para usarse mientras disfrutas.</p>
+      </div>
+      <div class="story-map" aria-hidden="true">
+        <svg viewBox="0 0 620 230" role="presentation">
+          <defs>
+            <linearGradient id="routeGlow" x1="0" x2="1">
+              <stop offset="0" stop-color="#73ebdb" stop-opacity=".2"/>
+              <stop offset=".55" stop-color="#73ebdb"/>
+              <stop offset="1" stop-color="#f2ce8d"/>
+            </linearGradient>
+          </defs>
+          <path class="island-shape" d="M36 146C102 55 208 46 275 93c51 35 108 32 165-3 58-36 107-29 145 17 24 28 8 66-30 77-91 26-173 12-244-8-92-26-174 16-250 7-33-4-45-16-25-37Z"/>
+          <path class="route-line" d="M78 164c64-50 118-39 173-64 41-18 69-53 123-42 53 10 71 58 128 40 26-8 44-18 68-7"/>
+          <circle class="route-dot" cx="78" cy="164" r="7"/>
+          <g class="map-pin-flow" transform="translate(374 58)">
+            <circle r="27" class="pin-halo"/>
+            <path d="M0-18c-12 0-21 9-21 21 0 15 21 32 21 32S21 18 21 3C21-9 12-18 0-18Z" class="pin-body"/>
+            <circle cy="3" r="8" class="pin-core"/>
+          </g>
+          <circle class="route-dot gold" cx="542" cy="91" r="7"/>
+          <g class="wave-lines">
+            <path d="M-20 207c58-17 100 17 159 0s102 15 162 0 104 17 162 0 104 16 177-3"/>
+            <path d="M-20 226c58-17 100 17 159 0s102 15 162 0 104 17 162 0 104 16 177-3"/>
+          </g>
+        </svg>
+      </div>
+      <ul class="promises" aria-label="Beneficios de VivaGo GPS">
+        <li><span><lucide-icon name="satellite" [size]="18"></lucide-icon></span><div><strong>Solo el guía comparte ubicación</strong><small>Tu privacidad no se negocia.</small></div></li>
+        <li><span><lucide-icon name="life-buoy" [size]="18"></lucide-icon></span><div><strong>Ayuda a un toque</strong><small>El SOS llega directo a seguridad.</small></div></li>
+        <li><span><lucide-icon name="cloud-off" [size]="18"></lucide-icon></span><div><strong>Información lista sin señal</strong><small>Consulta lo esencial cuando lo necesites.</small></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="entry" aria-labelledby="entry-title">
+    <div class="entry-inner">
+      <div class="mobile-brand"><app-brand-mark size="sm"></app-brand-mark></div>
+      <div class="entry-heading">
+        <p class="eyebrow">{{ mode === 'tourist' ? 'Bienvenido a bordo' : 'Acceso del equipo' }}</p>
+        <h2 id="entry-title">{{ mode === 'tourist' ? 'Únete a tu recorrido' : 'Inicia tu jornada' }}</h2>
+        <p>{{ mode === 'tourist' ? 'Tu guía tiene un código de 6 dígitos. Escríbelo aquí y estarás dentro en segundos.' : 'Ingresa con la cuenta operativa que te asignó VivaGo Experience.' }}</p>
+      </div>
+
+      <div class="mode-switch" role="tablist" aria-label="Tipo de acceso">
+        <button type="button" role="tab" [attr.aria-selected]="mode === 'tourist'" [class.active]="mode === 'tourist'" (click)="setMode('tourist')">
+          <lucide-icon name="footprints" [size]="18"></lucide-icon> Soy turista
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="mode === 'team'" [class.active]="mode === 'team'" (click)="setMode('team')">
+          <lucide-icon name="shield-check" [size]="18"></lucide-icon> Soy del equipo
+        </button>
+      </div>
+
+      <div class="offline-note" [class.visible]="!online" role="status">
+        <lucide-icon name="wifi-off" [size]="18"></lucide-icon>
+        <span>Sin conexión. Puedes consultar tu recorrido si ya ingresaste antes; para vincularte necesitas Internet.</span>
+      </div>
+
+      <form *ngIf="mode === 'tourist'" class="entry-form" (ngSubmit)="join()" novalidate>
+        <div class="field">
+          <label for="tourist-name">¿Cómo te llamas?</label>
+          <div class="input-wrap">
+            <lucide-icon name="user-round-check" [size]="19"></lucide-icon>
+            <input id="tourist-name" name="displayName" class="input large-input" type="text" [(ngModel)]="displayName" maxlength="60" autocomplete="given-name" placeholder="Tu nombre" [attr.aria-invalid]="joinError && displayName.trim().length < 2 ? 'true' : null" aria-describedby="name-help" required />
+          </div>
+          <small id="name-help">Solo lo verá el equipo de tu recorrido.</small>
+        </div>
+        <div class="field">
+          <div class="between"><label for="access-code">Código del recorrido</label><span class="code-hint">6 dígitos</span></div>
+          <input id="access-code" name="code" class="input code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" [ngModel]="code" (ngModelChange)="onCodeInput($event)" maxlength="6" placeholder="••••••" aria-describedby="code-help" [attr.aria-invalid]="joinError ? 'true' : null" required />
+          <small id="code-help">Lo actualiza tu guía durante el recorrido. Vence en pocos minutos.</small>
+        </div>
+        <p class="form-error" role="alert" *ngIf="joinError"><lucide-icon name="circle-alert" [size]="18" aria-hidden="true"></lucide-icon><span>{{ joinError }}</span></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="joining">
+          <span class="spinner light" *ngIf="joining" aria-hidden="true"></span>
+          <lucide-icon *ngIf="!joining" name="navigation" [size]="19" aria-hidden="true"></lucide-icon>
+          {{ joining ? 'Verificando código…' : 'Entrar a mi recorrido' }}
+        </button>
+        <p class="privacy-line"><lucide-icon name="lock-keyhole" [size]="14"></lucide-icon> Acceso temporal. No compartimos tu ubicación continua.</p>
+      </form>
+
+      <form *ngIf="mode === 'team'" class="entry-form" (ngSubmit)="login()" novalidate>
+        <div class="field">
+          <label for="team-email">Correo electrónico</label>
+          <div class="input-wrap">
+            <lucide-icon name="mail" [size]="19"></lucide-icon>
+            <input id="team-email" name="email" class="input large-input" type="email" [(ngModel)]="email" autocomplete="username" placeholder="nombre@vivago.com" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="team-password">Contraseña</label>
+          <div class="input-wrap">
+            <lucide-icon name="lock-keyhole" [size]="19"></lucide-icon>
+            <input id="team-password" name="password" class="input large-input password-input" [type]="showPassword ? 'text' : 'password'" [(ngModel)]="password" autocomplete="current-password" placeholder="Tu contraseña" required />
+            <button type="button" class="icon-btn input-action" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="showPassword">
+              <lucide-icon [name]="showPassword ? 'eye-off' : 'eye'" [size]="18"></lucide-icon>
+            </button>
+          </div>
+          <button type="button" class="text-link forgot-link" (click)="recoverPassword()">¿Olvidaste tu contraseña?</button>
+        </div>
+        <p class="form-error" role="alert" *ngIf="loginError"><lucide-icon name="circle-alert" [size]="18" aria-hidden="true"></lucide-icon><span>{{ loginError }}</span></p>
+        <p class="form-error success" role="status" *ngIf="loginNotice"><lucide-icon name="check-circle-2" [size]="18" aria-hidden="true"></lucide-icon><span>{{ loginNotice }}</span></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="loggingIn">
+          <span class="spinner light" *ngIf="loggingIn" aria-hidden="true"></span>
+          <lucide-icon *ngIf="!loggingIn" name="log-in" [size]="19" aria-hidden="true"></lucide-icon>
+          {{ loggingIn ? 'Ingresando…' : 'Ingresar al panel' }}
+        </button>
+        <p class="privacy-line"><lucide-icon name="shield-check" [size]="14"></lucide-icon> Acceso protegido por rol y autenticación de Firebase.</p>
+      </form>
+
+      <footer class="entry-footer">
+        <span>VivaGo Experience · Cartagena de Indias</span>
+        <button type="button" class="text-link" (click)="setMode(mode === 'tourist' ? 'team' : 'tourist')">{{ mode === 'tourist' ? 'Acceso equipo' : 'Ingresar con código' }}</button>
+      </footer>
+    </div>
+  </section>
+</main>

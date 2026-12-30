@@ -1,0 +1,209 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      ".indexOn": [
+        "role",
+        "active"
+      ],
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true))",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+        ".validate": "newData.exists() && newData.hasChildren(['email','displayName','role','active','createdAt','updatedAt']) && newData.child('role').val().matches(/^(admin|guide|staff)$/) && newData.child('active').isBoolean() && newData.child('email').isString() && newData.child('displayName').isString()"
+      }
+    },
+    "assignmentsByUser": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true))",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+        "$tourId": {
+          ".validate": "newData.hasChildren(['tourId','role','active','assignedAt']) && newData.child('tourId').val() == $tourId && newData.child('active').isBoolean()"
+        }
+      }
+    },
+    "tourAssignments": {
+      "$tourId": {
+        ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true))",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+        "$uid": {
+          ".validate": "newData.hasChildren(['tourId','role','active','assignedAt']) && newData.child('tourId').val() == $tourId"
+        }
+      }
+    },
+    "tours": {
+      ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      ".indexOn": [
+        "status",
+        "guideId",
+        "startAt"
+      ],
+      "$tourId": {
+        ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true) || ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now))",
+        ".validate": "newData.exists() && newData.hasChildren(['id','name','status','startAt','endAt','guideId','meetingPoint','participantCount','allowJoin']) && newData.child('id').val() == $tourId && newData.child('status').val().matches(/^(draft|scheduled|active|completed|cancelled)$/) && newData.child('name').isString() && newData.child('name').val().length >= 3 && newData.child('name').val().length <= 120 && newData.child('participantCount').isNumber() && newData.child('participantCount').val() >= 0 && newData.child('meetingPoint').hasChildren(['lat','lng','label'])",
+        "meetingPoint": {
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active')",
+          ".validate": "newData.exists() && newData.hasChildren(['lat','lng','label','instructions']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('label').isString() && newData.child('label').val().length >= 2 && newData.child('label').val().length <= 120 && newData.child('instructions').isString() && newData.child('instructions').val().length <= 500"
+        },
+        "joinExpiresAt": {
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active')",
+          ".validate": "newData.isNumber()"
+        },
+        "lastCodeRotatedAt": {
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active')",
+          ".validate": "newData.isNumber()"
+        },
+        "allowJoin": {
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active')",
+          ".validate": "newData.isBoolean()"
+        },
+        "updatedAt": {
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active')",
+          ".validate": "newData.isNumber()"
+        },
+        "participantCount": {
+          ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)) || ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && newData.isNumber() && data.isNumber() && newData.val() >= 0 && (newData.val() == data.val() + 1 || newData.val() == data.val() - 1)))",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    },
+    "tourSecrets": {
+      "$tourId": {
+        ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid)",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || ((auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active'))"
+      }
+    },
+    "tourCodes": {
+      ".read": false,
+      ".write": false,
+      "$code": {
+        ".read": "auth != null",
+        ".write": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (newData.exists() && root.child('tours').child(newData.child('tourId').val()).child('guideId').val() == auth.uid && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child(newData.child('tourId').val()).child('status').val() == 'active'))",
+        ".validate": "newData.exists() && newData.hasChildren(['tourId','expiresAt','active']) && newData.child('tourId').isString() && newData.child('expiresAt').isNumber() && newData.child('active').isBoolean()"
+      }
+    },
+    "accessAttempts": {
+      ".read": false,
+      ".write": false
+    },
+    "rateLimits": {
+      ".read": false,
+      ".write": false
+    },
+    "temporarySessions": {
+      ".read": false,
+      ".write": false,
+      ".indexOn": [
+        "tourId",
+        "expiresAt"
+      ],
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true))",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && auth.uid == $uid && ((!data.exists() && (newData.exists() && newData.child('uid').val() == $uid && newData.child('uid').val() == auth.uid && newData.child('revoked').val() == false && newData.child('accessCode').isString() && newData.child('accessCode').val().matches(/^\\d{6}$/) && root.child('tourCodes').child(newData.child('accessCode').val()).child('tourId').val() == newData.child('tourId').val() && root.child('tourCodes').child(newData.child('accessCode').val()).child('active').val() == true && root.child('tourCodes').child(newData.child('accessCode').val()).child('expiresAt').val() > now && root.child('tours').child(newData.child('tourId').val()).child('status').val() == 'active' && root.child('tours').child(newData.child('tourId').val()).child('allowJoin').val() == true && root.child('tours').child(newData.child('tourId').val()).child('joinExpiresAt').val() > now && newData.child('issuedAt').isNumber() && newData.child('expiresAt').isNumber() && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 28800000 && newData.child('expiresAt').val() <= root.child('tours').child(newData.child('tourId').val()).child('endAt').val() + 1800000)) || (!newData.exists() && data.exists())))",
+        ".validate": "newData.exists() && newData.hasChildren(['uid','tourId','displayName','issuedAt','expiresAt','revoked','accessCode']) && newData.child('uid').val() == $uid && newData.child('displayName').isString() && newData.child('displayName').val().length >= 1 && newData.child('displayName').val().length <= 60 && newData.child('accessCode').isString()"
+      }
+    },
+    "tourParticipants": {
+      "$tourId": {
+        ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true))",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+        "$uid": {
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && auth.uid == $uid && ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now)",
+          ".validate": "!newData.exists() || (newData.exists() && newData.child('uid').val() == $uid && newData.child('uid').val() == auth.uid && newData.child('tourId').val() == $tourId && newData.child('displayName').val() == root.child('temporarySessions').child(auth.uid).child('displayName').val() && ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now) && newData.child('joinedAt').isNumber() && newData.child('expiresAt').val() == root.child('temporarySessions').child(auth.uid).child('expiresAt').val())"
+        }
+      }
+    },
+    "guideLocations": {
+      ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      "$tourId": {
+        ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true)) || (((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now) && (root.child('tours').child($tourId).child('status').val() == 'active'))",
+        ".write": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || ((auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && (root.child('tours').child($tourId).child('status').val() == 'active') && (newData.exists() && newData.child('guideId').val() == auth.uid && newData.child('status').val().matches(/^(live|paused|offline)$/) && newData.child('connection').val().matches(/^(online|offline)$/) && newData.child('capturedAt').isNumber() && newData.child('capturedAt').val() <= now + 60000 && (newData.child('connection').val() == 'offline' || newData.child('capturedAt').val() >= now - 120000)))",
+        ".validate": "newData.exists() && newData.hasChildren(['guideId','lat','lng','accuracy','capturedAt','updatedAt','lastSeenAt','status','connection']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('accuracy').isNumber() && newData.child('accuracy').val() >= 0 && newData.child('accuracy').val() <= 100000 && newData.child('capturedAt').isNumber() && newData.child('updatedAt').isNumber() && newData.child('lastSeenAt').isNumber() && newData.child('status').val().matches(/^(live|paused|offline)$/) && newData.child('connection').val().matches(/^(online|offline)$/)"
+      }
+    },
+    "sosAlerts": {
+      ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      ".write": false,
+      ".indexOn": [
+        "createdAt",
+        "status",
+        "receivedAt"
+      ],
+      "$tourId": {
+        ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true))",
+        ".write": false,
+        ".indexOn": [
+          "createdAt",
+          "status",
+          "receivedAt"
+        ],
+        "$alertId": {
+          ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true)) || ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now) && data.child('sessionUid').val() == auth.uid)",
+          ".write": "((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && ((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && now - root.child('temporarySessions').child(auth.uid).child('expiresAt').val() <= 86400000) && !data.exists() && (newData.exists() && newData.child('id').val() == $alertId && newData.child('tourId').val() == $tourId && newData.child('sessionUid').val() == auth.uid && newData.child('touristName').val() == root.child('temporarySessions').child(auth.uid).child('displayName').val() && newData.child('status').val() == 'pending' && newData.child('assignedTo').val() == null && newData.child('hasLocation').isBoolean() && (newData.child('hasLocation').val() == false || (newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('accuracy').isNumber() && newData.child('accuracy').val() >= 0 && newData.child('accuracy').val() <= 100000)) && newData.child('message').isString() && newData.child('message').val().length <= 280 && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 60000 && now - newData.child('createdAt').val() <= 86400000 && newData.child('receivedAt').val() == now && newData.child('updatedAt').val() == now)) || ((auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('users').child(auth.uid).child('active').val() == true && root.child('users').child(auth.uid).child('role').val().matches(/^(admin|guide|staff)$/)) && ((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true)) && (data.exists() && newData.exists() && newData.child('id').val() == data.child('id').val() && newData.child('tourId').val() == $tourId && newData.child('sessionUid').val() == data.child('sessionUid').val() && newData.child('touristName').val() == data.child('touristName').val() && newData.child('createdAt').val() == data.child('createdAt').val() && newData.child('receivedAt').val() == data.child('receivedAt').val() && newData.child('hasLocation').val() == data.child('hasLocation').val() && newData.child('lat').val() == data.child('lat').val() && newData.child('lng').val() == data.child('lng').val() && newData.child('accuracy').val() == data.child('accuracy').val() && newData.child('message').val() == data.child('message').val() && newData.child('history').exists() && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() >= data.child('updatedAt').val() && newData.child('updatedAt').val() <= now + 60000 && newData.child('status').val().matches(/^(pending|received|attending|resolved|cancelled)$/) && ((data.child('status').val() == 'pending' || data.child('status').val() == 'received') || (data.child('status').val() == 'attending' && newData.child('status').val() != 'pending')) && (((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) && newData.child('status').val() != 'pending') || ((auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) && newData.child('status').val() == 'received' && data.child('status').val() != 'attending' && newData.child('assignedTo').val() == data.child('assignedTo').val()) || ((auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true) && ((newData.child('status').val() == 'attending' && (data.child('status').val() == 'pending' || data.child('status').val() == 'received') && newData.child('assignedTo').val() == auth.uid) || (data.child('status').val() == 'attending' && data.child('assignedTo').val() == auth.uid && newData.child('assignedTo').val() == auth.uid && (newData.child('status').val() == 'attending' || newData.child('status').val() == 'resolved'))))) ))",
+          ".validate": "newData.exists() && newData.hasChildren(['id','tourId','sessionUid','touristName','hasLocation','createdAt','receivedAt','status','updatedAt','history']) && newData.child('id').val() == $alertId && newData.child('tourId').val() == $tourId && newData.child('sessionUid').isString() && newData.child('touristName').isString() && newData.child('touristName').val().length >= 1 && newData.child('touristName').val().length <= 60 && newData.child('status').val().matches(/^(pending|received|attending|resolved|cancelled)$/) && newData.child('hasLocation').isBoolean() && (newData.child('hasLocation').val() == false || (newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('accuracy').isNumber() && newData.child('accuracy').val() >= 0 && newData.child('accuracy').val() <= 100000)) && newData.child('message').isString() && newData.child('message').val().length <= 280 && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 60000 && now - newData.child('createdAt').val() <= 86400000 && newData.child('receivedAt').isNumber() && newData.child('updatedAt').isNumber() && newData.child('history').exists()"
+        }
+      }
+    },
+    "alertIndex": {
+      ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      ".write": false,
+      ".indexOn": [
+        "status",
+        "receivedAt",
+        "createdAt",
+        "tourId"
+      ],
+      "$alertId": {
+        ".validate": "newData.hasChildren(['tourId','alertId','status','createdAt','receivedAt']) && newData.child('alertId').val() == $alertId"
+      }
+    },
+    "emergencyHistory": {
+      "$tourId": {
+        ".read": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true))",
+        ".write": false,
+        "$alertId": {
+          "$eventId": {
+            ".validate": "newData.hasChildren(['id','status','actorUid','actorName','note','at'])"
+          }
+        }
+      }
+    },
+    "messages": {
+      "$tourId": {
+        ".read": "(((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true)) || (((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now) && (root.child('tours').child($tourId).child('status').val() == 'active')))",
+        ".write": false,
+        ".indexOn": [
+          "createdAt"
+        ],
+        "$messageId": {
+          ".write": "((auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true) || (((auth != null && root.child('users').child(auth.uid).child('role').val() == 'guide' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('guideId').val() == auth.uid) || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'staff' && root.child('users').child(auth.uid).child('active').val() == true && root.child('tours').child($tourId).child('staffIds').child(auth.uid).val() == true)) && (root.child('tours').child($tourId).child('status').val() == 'active')) || (((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && root.child('temporarySessions').child(auth.uid).child('tourId').val() == $tourId && root.child('temporarySessions').child(auth.uid).child('revoked').val() == false && root.child('temporarySessions').child(auth.uid).child('expiresAt').isNumber() && root.child('temporarySessions').child(auth.uid).child('expiresAt').val() > now) && (root.child('tours').child($tourId).child('status').val() == 'active'))) && (newData.exists() && newData.child('senderUid').val() == auth.uid && (((auth != null && auth.token.firebase.sign_in_provider == 'anonymous') && newData.child('senderRole').val() == 'tourist' && newData.child('senderName').val() == root.child('temporarySessions').child(auth.uid).child('displayName').val()) || ((auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('users').child(auth.uid).child('active').val() == true && root.child('users').child(auth.uid).child('role').val().matches(/^(admin|guide|staff)$/)) && newData.child('senderRole').val() == root.child('users').child(auth.uid).child('role').val() && newData.child('senderName').val() == root.child('users').child(auth.uid).child('displayName').val())))",
+          ".validate": "newData.exists() && newData.hasChildren(['senderUid','senderRole','senderName','text','createdAt']) && newData.child('senderUid').val() == auth.uid && newData.child('createdAt').val() == now && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 500"
+        }
+      }
+    },
+    "devices": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true))",
+        ".write": "auth != null && auth.uid == $uid && (auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('users').child(auth.uid).child('active').val() == true && root.child('users').child(auth.uid).child('role').val().matches(/^(admin|guide|staff)$/)) && !(auth != null && auth.token.firebase.sign_in_provider == 'anonymous')",
+        "$token": {
+          ".validate": "newData.hasChildren(['token','platform','updatedAt']) && newData.child('token').val() == $token && newData.child('platform').val() == 'web' && newData.child('updatedAt').isNumber()"
+        }
+      }
+    },
+    "auditLogs": {
+      ".read": "(auth != null && root.child('users').child(auth.uid).child('role').val() == 'admin' && root.child('users').child(auth.uid).child('active').val() == true)",
+      ".write": false,
+      ".indexOn": [
+        "createdAt",
+        "actorUid",
+        "targetId"
+      ],
+      "$logId": {
+        ".write": "(auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && root.child('users').child(auth.uid).child('active').val() == true && root.child('users').child(auth.uid).child('role').val().matches(/^(admin|guide|staff)$/)) && newData.exists() && !data.exists() && newData.child('actorUid').val() == auth.uid",
+        ".validate": "newData.exists() && newData.hasChildren(['actorUid','actorName','action','targetType','targetId','createdAt']) && newData.child('actorUid').val() == auth.uid && newData.child('createdAt').isNumber()"
+      }
+    }
+  }
+}

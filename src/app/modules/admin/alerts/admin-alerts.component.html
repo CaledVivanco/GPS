@@ -1,0 +1,60 @@
+<div class="alerts-page">
+  <div class="alerts-heading"><div><p class="eyebrow">Ayuda inmediata</p><h1>Emergencias</h1><p>Si alguien activó SOS aparecerá aquí. Selecciona la alerta, pulsa «Cómo llegar» para abrir la ruta en Google Maps y luego asume la atención.</p></div><div class="head-pulse" [class.hot]="activeCount"><span><lucide-icon [name]="activeCount ? 'siren' : 'shield-check'" [size]="25"></lucide-icon></span><div><small>Ahora mismo</small><strong>{{ activeCount ? activeCount + ' alerta(s) abierta(s)' : 'Sin emergencias abiertas' }}</strong><p>{{ pendingCount ? pendingCount + ' esperando ser tomada(s)' : 'Todo al día' }}</p></div></div></div>
+
+  <section class="alert-metrics"><span><b>{{ activeCount }}</b> activas</span><span><b>{{ pendingCount }}</b> pendientes</span><span><b>{{ count('attending') }}</b> en atención</span><span><b>{{ count('resolved') }}</b> resueltas</span></section>
+
+  <div *ngIf="loading" class="loading-state"><span class="spinner"></span></div>
+  <section *ngIf="!loading" class="alerts-workspace">
+    <aside class="alerts-list card">
+      <div class="list-head"><div><p class="eyebrow">Registro global</p><h2>Cola de alertas</h2></div><span class="chip neutral">{{ entries.length }} total</span></div>
+      <div class="alert-filters" role="tablist" aria-label="Filtrar por estado"><button type="button" *ngFor="let status of filters" role="tab" [attr.aria-selected]="filter === status" [class.active]="filter === status" (click)="filter = status">{{ filterLabel(status) }} <b>{{ count(status) }}</b></button></div>
+      <div class="admin-alert-list" role="list">
+        <div class="list-empty" *ngIf="!filteredEntries.length"><span><lucide-icon name="shield-check" [size]="27"></lucide-icon></span><strong>Sin alertas en este filtro</strong><p>Cuando un turista active SOS, la alerta aparecerá aquí al instante.</p></div>
+        <button type="button" role="listitem" *ngFor="let entry of filteredEntries; trackBy: trackEntry" [class.selected]="selectedAlertId === entry.alertId" (click)="select(entry)" [attr.aria-pressed]="selectedAlertId === entry.alertId">
+          <span [class]="'entry-icon tone-' + tone(entry.status)"><lucide-icon [name]="entry.status === 'resolved' ? 'check' : entry.status === 'cancelled' ? 'ban' : 'siren'" [size]="18"></lucide-icon></span>
+          <span class="entry-copy"><span class="entry-name"><strong>{{ entry.touristName }}</strong><small>{{ ago(entry.receivedAt) }}</small></span><span class="entry-tour">{{ tourLabel(entry.tourId) }}</span><span class="entry-bottom"><span [class]="'status-pill ' + tone(entry.status)">{{ SOS_STATUS_LABEL[entry.status] }}</span><small>{{ entry.assignedName || 'Sin responsable' }}</small></span></span>
+          <lucide-icon name="chevron-right" [size]="17"></lucide-icon>
+        </button>
+      </div>
+    </aside>
+
+    <div class="alert-detail card" *ngIf="selectedAlert; else noneSelected">
+      <section class="case-banner" [class]="'case-banner tone-' + tone(selectedAlert.status)">
+        <div class="case-top"><span class="case-siren"><lucide-icon name="siren" [size]="27"></lucide-icon></span><span [class]="'status-pill ' + tone(selectedAlert.status)">{{ SOS_STATUS_LABEL[selectedAlert.status] }}</span></div>
+        <p class="eyebrow on-dark">Alerta SOS · {{ tourLabel(selectedAlert.tourId) }}</p>
+        <h2>{{ selectedAlert.touristName }} necesita ayuda</h2>
+        <blockquote>{{ selectedAlert.message || 'El turista activó el botón de emergencia y solicita atención inmediata.' }}</blockquote>
+        <div class="case-meta"><span><lucide-icon name="clock" [size]="15"></lucide-icon>{{ clock(selectedAlert.createdAt) }} · {{ ago(selectedAlert.createdAt) }}</span><span><lucide-icon name="map-pin" [size]="15"></lucide-icon>{{ tourLabel(selectedAlert.tourId) }}</span><span *ngIf="selectedAlert.receivedAt - selectedAlert.createdAt > 5000"><lucide-icon name="cloud-off" [size]="15"></lucide-icon>Enviado tras recuperar conexión</span></div>
+        <a *ngIf="selectedAlert.hasLocation && selectedAlert.lat && selectedAlert.lng" class="btn btn-turquoise btn-lg case-route-btn" [href]="directionsLink(selectedAlert)" target="_blank" rel="noopener noreferrer"><lucide-icon name="navigation" [size]="19"></lucide-icon>Abrir ruta al turista en Google Maps</a>
+      </section>
+
+      <div class="case-grid">
+        <div class="case-main">
+          <div class="case-info-grid">
+            <div><small>Hora original del incidente</small><strong>{{ clock(selectedAlert.createdAt) }}</strong><span>{{ ago(selectedAlert.createdAt) }}</span></div>
+            <div><small>Recepción en servidor</small><strong>{{ clock(selectedAlert.receivedAt) }}</strong><span>{{ selectedAlert.receivedAt - selectedAlert.createdAt > 5000 ? 'Sincronización diferida conservada' : 'Entrega inmediata' }}</span></div>
+            <div><small>Responsable</small><strong>{{ selectedAlert.assignedName || 'Por asignar' }}</strong><span>{{ selectedAlert.assignedTo ? 'Asignación confirmada' : 'Requiere gestión' }}</span></div>
+          </div>
+
+          <article class="case-map"><div class="mini-head"><div><p class="eyebrow">Contexto geográfico</p><h3>Ubicación reportada</h3></div><span class="chip" [class.success]="selectedAlert.hasLocation" [class.warning]="!selectedAlert.hasLocation">{{ selectedAlert.hasLocation ? 'Con coordenadas' : 'Sin coordenadas' }}</span></div><div class="mini-map"><app-live-map [markers]="markers" height="100%" [zoom]="16" [fitBounds]="true" [followPrimary]="false" ariaLabel="Mapa de la alerta seleccionada"></app-live-map></div><div class="coord-line" *ngIf="selectedAlert.hasLocation"><lucide-icon name="crosshair" [size]="15"></lucide-icon><strong>{{ selectedAlert.lat?.toFixed(5) }}, {{ selectedAlert.lng?.toFixed(5) }}</strong><span>Precisión ±{{ selectedAlert.accuracy | number:'1.0-0' }} m</span></div><div class="coord-line" *ngIf="!selectedAlert.hasLocation"><lucide-icon name="info" [size]="15"></lucide-icon><span>El turista no pudo obtener su posición. Usa el canal del recorrido o llama al guía.</span></div></article>
+
+          <div class="case-actions" *ngIf="!terminal">
+            <div class="actions-head"><div><p class="eyebrow">Respuesta</p><h3>{{ selectedAlert.status === 'attending' ? 'Cerrar atención' : selectedAlert.status === 'received' ? 'Asignar o resolver' : 'Tomar el control' }}</h3></div><lucide-icon name="shield-alert" [size]="22"></lucide-icon></div>
+            <p class="actions-help" *ngIf="selectedAlert.status === 'pending'">Nadie ha asumido todavía esta emergencia. Puedes atenderla tú o asignarla a una persona autorizada del recorrido.</p>
+            <p class="actions-help" *ngIf="selectedAlert.status === 'received'">El guía o la central confirmó la recepción. Aún falta un responsable de atención.</p>
+            <p class="actions-help" *ngIf="selectedAlert.status === 'attending'">Responsable actual: <strong>{{ selectedAlert.assignedName }}</strong>. Agrega el resultado antes de cerrar.</p>
+            <div class="action-buttons" *ngIf="canWork"><button type="button" class="btn btn-danger btn-lg" (click)="attend()" [disabled]="acting"><lucide-icon name="headphones" [size]="19"></lucide-icon>Asumir atención</button><span class="or-sep">o</span><div class="assign-box"><label class="sr-only" for="alert-assignee">Asignar a</label><select id="alert-assignee" class="select" [(ngModel)]="assigneeUid"><option value="" disabled>Asignar a una persona…</option><option *ngFor="let user of candidates" [value]="user.uid">{{ user.displayName }} · {{ user.role === 'admin' ? 'Administración' : user.role === 'guide' ? 'Guía' : 'Staff' }}</option></select><button type="button" class="btn btn-secondary" (click)="assign()" [disabled]="!assigneeUid || acting"><lucide-icon name="user-round-check" [size]="17"></lucide-icon>Asignar responsable</button></div></div>
+            <div class="assign-box full" *ngIf="selectedAlert.status === 'attending'"><label class="field-label" for="alert-reassign">Reasignar si es necesario</label><div class="assign-inline"><select id="alert-reassign" class="select" [(ngModel)]="assigneeUid"><option value="" disabled>Elige un responsable</option><option *ngFor="let user of candidates" [value]="user.uid">{{ user.displayName }} · {{ user.role }}</option></select><button type="button" class="btn btn-secondary btn-sm" (click)="assign()" [disabled]="!assigneeUid || assigneeUid === selectedAlert.assignedTo || acting"><lucide-icon name="refresh-cw" [size]="15"></lucide-icon>Reasignar</button></div></div>
+            <div class="field note-field" *ngIf="canResolve || selectedAlert.status === 'pending'"><label for="admin-case-note">Nota de gestión <span class="muted">(obligatoria al resolver o cancelar)</span></label><textarea id="admin-case-note" class="textarea" [(ngModel)]="note" maxlength="500" placeholder="Acciones realizadas, resultado del contacto o motivo de cancelación…"></textarea></div>
+            <div class="closure-buttons"><button type="button" class="btn btn-turquoise btn-lg" *ngIf="canResolve" (click)="resolve()" [disabled]="acting"><span class="spinner light" *ngIf="acting"></span><lucide-icon *ngIf="!acting" name="check-circle-2" [size]="19"></lucide-icon>Resolver emergencia</button><button type="button" class="btn btn-ghost btn-sm" (click)="cancelAlert()" [disabled]="acting || note.trim().length < 3"><lucide-icon name="ban" [size]="15"></lucide-icon>Cancelar alerta</button></div>
+            <p class="form-error" role="alert" *ngIf="actionError"><lucide-icon name="circle-alert" [size]="17"></lucide-icon><span>{{ actionError }}</span></p>
+          </div>
+          <div class="resolved-banner" *ngIf="terminal"><span><lucide-icon [name]="selectedAlert.status === 'resolved' ? 'check-circle-2' : 'ban'" [size]="25"></lucide-icon></span><div><strong>{{ selectedAlert.status === 'resolved' ? 'Emergencia resuelta' : 'Alerta cancelada' }}</strong><p>{{ selectedAlert.resolutionNote || 'Cierre registrado sin nota adicional.' }}</p><small>{{ selectedAlert.assignedName || 'Administración' }} · {{ ago(selectedAlert.updatedAt) }}</small></div></div>
+        </div>
+
+        <aside class="case-history"><div class="history-head"><p class="eyebrow">Trazabilidad inmutable</p><h3>Historial</h3></div><ol><li *ngFor="let item of history"><span [class]="'timeline-dot ' + historyTone(item.status)"></span><div><div class="timeline-head"><strong>{{ historyLabel(item.status) }}</strong><time>{{ clockAt(item.at) }}</time></div><p>{{ item.note }}</p><small>{{ item.actorName }}</small></div></li></ol></aside>
+      </div>
+    </div>
+    <ng-template #noneSelected><div class="admin-detail-empty card"><span><lucide-icon name="shield-check" [size]="34"></lucide-icon></span><h2>Elige una alerta para gestionar</h2><p>Las alertas nuevas aparecerán automáticamente en la cola. Selecciona una para ver su ubicación, responsable e historial completo.</p></div></ng-template>
+  </section>
+</div>

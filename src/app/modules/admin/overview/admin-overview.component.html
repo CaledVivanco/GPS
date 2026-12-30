@@ -1,0 +1,79 @@
+<div class="overview">
+  <section class="overview-hero">
+    <div>
+      <p class="eyebrow">Pulso de la operación · {{ now | date:'EEEE, d MMMM' }}</p>
+      <h1>{{ greeting }}, <em>{{ firstName }}.</em></h1>
+      <p>Una vista serena de todo lo que está ocurriendo en Cartagena. Los recorridos, guías y alertas se actualizan aquí sin recargar la página.</p>
+    </div>
+    <div class="system-state" [class.attention]="unresolvedAlerts.length > 0" [class.offline]="!online">
+      <span class="system-icon"><lucide-icon [name]="!online ? 'wifi-off' : unresolvedAlerts.length ? 'shield-alert' : 'badge-check'" [size]="25"></lucide-icon></span>
+      <div><small>Estado general</small><strong>{{ systemLabel }}</strong><span>{{ systemDetail }}</span></div>
+    </div>
+  </section>
+
+  <div *ngIf="loading" class="loading-state"><span class="spinner"></span></div>
+  <ng-container *ngIf="!loading">
+    <section class="quick-actions" aria-label="Acciones principales">
+      <a class="quick-action primary" routerLink="/admin/recorridos">
+        <span class="quick-icon"><lucide-icon name="route" [size]="27"></lucide-icon></span>
+        <span><small>PASO 1</small><strong>Organizar un recorrido</strong><p>Crear, asignar guía e iniciar el tour.</p></span>
+        <lucide-icon name="arrow-right" [size]="22"></lucide-icon>
+      </a>
+      <a class="quick-action danger" [class.hot]="unresolvedAlerts.length" routerLink="/admin/alertas">
+        <span class="quick-icon"><lucide-icon name="siren" [size]="27"></lucide-icon><b *ngIf="unresolvedAlerts.length">{{ unresolvedAlerts.length }}</b></span>
+        <span><small>AYUDA INMEDIATA</small><strong>{{ unresolvedAlerts.length ? 'Atender una emergencia' : 'Central de emergencias' }}</strong><p>{{ unresolvedAlerts.length ? 'Hay una alerta SOS esperando respuesta.' : 'Sin alertas pendientes en este momento.' }}</p></span>
+        <lucide-icon name="arrow-right" [size]="22"></lucide-icon>
+      </a>
+      <a class="quick-action" routerLink="/admin/equipo">
+        <span class="quick-icon"><lucide-icon name="user-plus" [size]="27"></lucide-icon></span>
+        <span><small>PERSONAL</small><strong>Agregar guía o staff</strong><p>Crear el acceso de una persona del equipo.</p></span>
+        <lucide-icon name="arrow-right" [size]="22"></lucide-icon>
+      </a>
+    </section>
+
+    <details class="advanced-dashboard">
+      <summary><span><strong>Ver estadísticas, mapa general y actividad</strong><small>Información avanzada, actualizada automáticamente</small></span><lucide-icon name="chevron-down" [size]="21"></lucide-icon></summary>
+      <div class="advanced-dashboard-body">
+    <section class="overview-metrics" aria-label="Indicadores principales">
+      <article class="stat primary-stat">
+        <div class="stat-top"><span class="stat-icon"><lucide-icon name="radio" [size]="23"></lucide-icon></span><span class="stat-live"><i></i> EN VIVO</span></div>
+        <div><strong>{{ tours.length }}</strong><h2>{{ tours.length === 1 ? 'recorrido activo' : 'recorridos activos' }}</h2><p>Supervisión simultánea, cada grupo con su propio mapa y alertas.</p></div>
+        <svg class="stat-waves" viewBox="0 0 320 100" aria-hidden="true"><path d="M-20 72c55-29 90 17 146-4s98 16 151-9 87 1 120-18"/><path d="M-20 91c55-29 90 17 146-4s98 16 151-9 87 1 120-18"/></svg>
+      </article>
+      <article class="stat stat-tourists"><span class="stat-icon"><lucide-icon name="footprints" [size]="21"></lucide-icon></span><small>Turistas vinculados</small><strong>{{ totalTourists }}</strong><span>en recorridos activos</span></article>
+      <article class="stat stat-guides"><span class="stat-icon"><lucide-icon name="satellite" [size]="21"></lucide-icon></span><small>Guías conectados</small><strong>{{ connectedGuides }}<i>/{{ tours.length }}</i></strong><span>con señal reciente</span></article>
+      <article class="stat stat-staff"><span class="stat-icon"><lucide-icon name="headphones" [size]="21"></lucide-icon></span><small>Staff disponible</small><strong>{{ staffAvailable }}</strong><span>sin grupo activo asignado</span></article>
+      <article class="stat stat-sos" [class.alarm]="unresolvedAlerts.length > 0"><span class="stat-icon"><lucide-icon name="siren" [size]="21"></lucide-icon></span><small>SOS pendientes</small><strong>{{ unresolvedAlerts.length }}</strong><span>{{ urgentCount ? urgentCount + ' esperando responsable' : 'ninguno sin atender' }}</span></article>
+    </section>
+
+    <section class="overview-main">
+      <article class="global-map-card card">
+        <div class="section-top"><div><p class="eyebrow">Cartagena en vivo</p><h2>Mapa global de operación</h2><p>Una sola vista para ubicar a todos los guías activos y las alertas con coordenadas.</p></div><div class="map-legend"><span><i class="guide"></i>Guía activo</span><span><i class="sos"></i>Alerta SOS</span></div></div>
+        <div class="global-map-wrap"><app-live-map [markers]="markers" height="100%" [zoom]="13" [fitBounds]="true" [followPrimary]="false" ariaLabel="Mapa global de los recorridos activos y alertas SOS"></app-live-map><div class="map-empty-note" *ngIf="!markers.length"><lucide-icon name="satellite" [size]="23"></lucide-icon><strong>Esperando señal de los guías</strong><span>Los marcadores aparecerán al iniciar la transmisión GPS.</span></div><div class="map-count"><strong>{{ markers.length }}</strong><span>puntos monitoreados</span></div></div>
+      </article>
+
+      <aside class="activity-card card">
+        <div class="section-top"><div><p class="eyebrow">Trazabilidad</p><h2>Actividad reciente</h2></div><span class="activity-mark"><lucide-icon name="history" [size]="19"></lucide-icon></span></div>
+        <div class="activity-empty" *ngIf="!logs.length"><span><lucide-icon name="file-clock" [size]="23"></lucide-icon></span><p>Las acciones administrativas y de operación quedarán registradas aquí.</p></div>
+        <ol class="activity-feed" *ngIf="logs.length">
+          <li *ngFor="let log of logs"><span class="activity-icon"><lucide-icon [name]="activityIcon(log.action)" [size]="16"></lucide-icon></span><div><strong>{{ activityLabel(log.action) }}</strong><p>{{ log.detail }}</p><small>{{ log.actorName }} · {{ ago(log.createdAt) }}</small></div></li>
+        </ol>
+      </aside>
+    </section>
+      </div>
+    </details>
+
+    <section class="live-groups">
+      <div class="groups-head"><div><p class="eyebrow">Grupos en operación</p><h2>Recorridos en vivo</h2></div><a class="btn btn-secondary btn-sm" routerLink="/admin/recorridos"><lucide-icon name="route" [size]="16"></lucide-icon>Gestionar recorridos</a></div>
+      <div class="groups-empty card" *ngIf="!tours.length"><span><lucide-icon name="waves" [size]="29"></lucide-icon></span><div><h3>Cartagena está lista para el próximo grupo.</h3><p>No hay recorridos activos en este momento. Programa uno o inicia el siguiente desde la gestión de recorridos.</p></div><a class="btn btn-primary" routerLink="/admin/recorridos"><lucide-icon name="plus" [size]="17"></lucide-icon>Ver recorridos</a></div>
+      <div class="group-grid" *ngIf="tours.length">
+        <a class="group-card" *ngFor="let tour of tours" [routerLink]="['/admin/recorridos', tour.id]">
+          <div class="group-card-top"><span class="group-live"><i></i> EN VIVO</span><span [class]="'chip ' + locationTone(tour.id)"><lucide-icon name="satellite" [size]="13"></lucide-icon>{{ locationLabel(tour.id) }}</span></div>
+          <div class="group-copy"><h3>{{ tour.name }}</h3><p><lucide-icon name="map-pin" [size]="14"></lucide-icon>{{ tour.locationLabel }}</p></div>
+          <div class="group-guide"><span class="guide-avatar">{{ tour.guideName.slice(0,1) || 'G' }}</span><div><small>Guía responsable</small><strong>{{ tour.guideName || 'Por asignar' }}</strong></div><span class="group-arrow"><lucide-icon name="arrow-right" [size]="18"></lucide-icon></span></div>
+          <div class="group-footer"><span><lucide-icon name="users" [size]="15"></lucide-icon><strong>{{ tour.participantCount || 0 }}</strong> turistas</span><span *ngIf="alertCount(tour.id)" class="group-alert"><lucide-icon name="siren" [size]="14"></lucide-icon>{{ alertCount(tour.id) }} SOS</span><span *ngIf="!alertCount(tour.id)" class="group-calm"><lucide-icon name="shield-check" [size]="14"></lucide-icon>Sin alertas</span></div>
+        </a>
+      </div>
+    </section>
+  </ng-container>
+</div>

@@ -1,0 +1,91 @@
+<div class="detail-page">
+  <a class="back-link" routerLink="/admin/recorridos"><lucide-icon name="arrow-left" [size]="16"></lucide-icon>Volver a recorridos</a>
+  <div *ngIf="loading" class="loading-state"><span class="spinner"></span></div>
+  <div *ngIf="!loading && !tour" class="empty-state card card-pad"><span class="empty-icon"><lucide-icon name="route" [size]="27"></lucide-icon></span><h3>No encontramos este recorrido</h3><p>Puede haber sido eliminado o no tienes acceso a su información.</p><a class="btn btn-primary" routerLink="/admin/recorridos">Volver a la lista</a></div>
+
+  <ng-container *ngIf="!loading && tour">
+    <section class="detail-hero">
+      <div class="hero-main">
+        <div class="hero-meta"><span [class]="'status-pill ' + statusTone()">{{ statusLabel() }}</span></div>
+        <h1>{{ tour.name }}</h1>
+        <p class="hero-description">{{ tour.description || 'Sin descripción adicional para este recorrido.' }}</p>
+        <div class="hero-facts"><span><lucide-icon name="map-pin" [size]="16"></lucide-icon>{{ tour.locationLabel }}</span><span><lucide-icon name="calendar-days" [size]="16"></lucide-icon>{{ displayDate(tour.startAt) }}</span><span><lucide-icon name="clock" [size]="16"></lucide-icon>{{ tour.status === 'active' ? 'En curso' : tour.status === 'completed' ? 'Finalizó ' + ago(tour.endedAt) : 'Hasta ' + clock(tour.endAt) }}</span></div>
+      </div>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-turquoise btn-lg" *ngIf="tour.status === 'scheduled' || tour.status === 'draft'" (click)="openAction('start')"><lucide-icon name="play" [size]="19"></lucide-icon>Iniciar recorrido</button>
+        <button type="button" class="btn btn-secondary btn-lg finish-btn" *ngIf="tour.status === 'active'" (click)="openAction('finish')"><lucide-icon name="square" [size]="17"></lucide-icon>Finalizar recorrido</button>
+        <button type="button" class="btn btn-outline-light btn-sm" *ngIf="canCancel" (click)="openAction('cancel')"><lucide-icon name="ban" [size]="16"></lucide-icon>Cancelar</button>
+      </div>
+      <svg class="hero-waves" viewBox="0 0 600 180" aria-hidden="true"><path d="M-50 90c90-55 150 30 260-8s175 22 250-12 100 4 170-25"/><path d="M-50 128c90-55 150 30 260-8s175 22 250-12 100 4 170-25"/><path d="M-50 164c90-55 150 30 260-8s175 22 250-12 100 4 170-25"/></svg>
+    </section>
+
+    <div class="next-step-guide" [class.live]="tour.status === 'active'" [class.done]="tour.status === 'completed'">
+      <span><lucide-icon [name]="tour.status === 'active' ? 'radio' : tour.status === 'completed' ? 'check-circle-2' : 'info'" [size]="23"></lucide-icon></span>
+      <div><small>SIGUIENTE PASO</small><strong>{{ nextStepTitle }}</strong><p>{{ nextStepText }}</p></div>
+    </div>
+
+    <div class="snapshot-grid">
+      <article><span class="snap-icon"><lucide-icon name="users" [size]="20"></lucide-icon></span><div><small>Turistas vinculados</small><strong>{{ tour.participantCount || 0 }}</strong></div><button type="button" class="text-link" (click)="participantsOpen = true">Ver lista</button></article>
+      <article><span class="snap-icon"><lucide-icon name="satellite" [size]="20"></lucide-icon></span><div><small>Guía</small><strong>{{ guideLocationLabel }}</strong></div><span [class]="'chip ' + (guideFresh ? 'success' : location ? 'warning' : 'neutral')">{{ location ? ago(location.updatedAt) : 'sin datos' }}</span></article>
+      <article [class.urgent]="unresolvedAlerts.length"><span class="snap-icon"><lucide-icon name="siren" [size]="20"></lucide-icon></span><div><small>Alertas activas</small><strong>{{ unresolvedAlerts.length }}</strong></div><a class="text-link" routerLink="/admin/alertas">Abrir central</a></article>
+    </div>
+
+    <section class="detail-grid">
+      <div class="detail-primary">
+        <article class="card map-card">
+          <div class="card-heading"><div><p class="eyebrow">Seguimiento del grupo</p><h2>Mapa del recorrido</h2></div><span class="chip" [class.success]="guideFresh" [class.warning]="!guideFresh && location"><lucide-icon name="crosshair" [size]="14"></lucide-icon>{{ location ? '±' + (location.accuracy | number:'1.0-0') + ' m de precisión' : 'Esperando GPS' }}</span></div>
+          <div class="map-wrap"><app-live-map [markers]="markers" height="100%" [zoom]="16" [fitBounds]="true" [followPrimary]="false" ariaLabel="Mapa del recorrido con guía, punto de encuentro y alertas"></app-live-map></div>
+          <div class="location-strip"><span class="location-avatar">{{ tour.guideName.slice(0,1) || 'G' }}</span><div><small>Guía responsable</small><strong>{{ tour.guideName || 'Sin asignar' }}</strong><span>{{ location ? (guideFresh ? 'Última señal ' + ago(location.updatedAt) : guideLocationLabel + ' · ' + ago(location.updatedAt)) : 'Aún no hay una transmisión registrada para este recorrido.' }}</span></div><span class="location-calm" *ngIf="!unresolvedAlerts.length"><lucide-icon name="shield-check" [size]="16"></lucide-icon>Sin alertas activas</span></div>
+        </article>
+
+        <article class="card info-card">
+          <div class="card-heading"><div><p class="eyebrow">Logística</p><h2>Punto de encuentro y contacto</h2></div></div>
+          <div class="info-grid">
+            <div class="info-item"><span><lucide-icon name="flag" [size]="20"></lucide-icon></span><div><small>Punto de encuentro</small><strong>{{ tour.meetingPoint.label }}</strong><p>{{ tour.meetingPoint.instructions || 'Sin indicaciones adicionales.' }}</p><code>{{ tour.meetingPoint.lat }}, {{ tour.meetingPoint.lng }}</code></div></div>
+            <div class="info-item"><span><lucide-icon name="phone" [size]="20"></lucide-icon></span><div><small>Teléfonos</small><strong>{{ tour.guidePhone || 'Guía sin teléfono' }}</strong><p>WhatsApp: {{ tour.whatsappNumber || tour.guidePhone || 'No configurado' }}</p><p *ngIf="tour.emergencyContactPhone">Emergencia: {{ tour.emergencyContactName }} · {{ tour.emergencyContactPhone }}</p></div></div>
+          </div>
+        </article>
+
+        <article class="card alerts-card">
+          <div class="card-heading"><div><p class="eyebrow">Seguridad</p><h2>Alertas de este recorrido</h2></div><span class="chip" [class.danger]="unresolvedAlerts.length">{{ alerts.length }} en total</span></div>
+          <div class="calm-alert" *ngIf="!alerts.length"><span><lucide-icon name="shield-check" [size]="23"></lucide-icon></span><div><strong>No se han registrado alertas.</strong><p>Si algún turista activa el SOS durante este recorrido aparecerá aquí y en la central.</p></div></div>
+          <div class="tour-alert-list" *ngIf="alerts.length"><a *ngFor="let alert of alerts" [routerLink]="['/admin/alertas']" [queryParams]="{ alert: alert.id }"><span [class]="'alert-mark ' + alertTone(alert)"><lucide-icon name="siren" [size]="17"></lucide-icon></span><div><strong>{{ alert.touristName }}</strong><p>{{ alert.message || 'Solicita ayuda inmediata.' }}</p><small>{{ ago(alert.createdAt) }} · {{ alert.assignedName ? 'Responsable: ' + alert.assignedName : 'Sin responsable' }}</small></div><span [class]="'status-pill ' + alertTone(alert)">{{ SOS_STATUS_LABEL[alert.status] }}</span><lucide-icon name="chevron-right" [size]="17"></lucide-icon></a></div>
+        </article>
+      </div>
+
+      <aside class="detail-side">
+        <article class="code-card" [class.inactive]="tour.status !== 'active'">
+          <div class="between"><div><p class="eyebrow on-dark">Acceso mediante QR permanente</p><h2>Código temporal</h2></div><span class="code-clock" *ngIf="tour.status === 'active'" [class.expired]="codeExpired"><lucide-icon name="timer" [size]="15"></lucide-icon>{{ codeExpired ? 'Vencido' : codeRemaining }}</span></div>
+          <ng-container *ngIf="tour.status === 'active'; else noCode"><div class="code-digits"><span *ngFor="let digit of secret?.code?.split('') || []">{{ digit }}</span><span *ngIf="!secret">······</span></div><p>{{ codeExpired ? 'El código venció y ya no permite ingresos. Rótalo para compartir uno nuevo.' : 'El guía también puede consultarlo. Los códigos anteriores están invalidados.' }}</p><div class="code-buttons"><button type="button" class="btn btn-turquoise" (click)="copyCode()" [disabled]="!secret || codeExpired"><lucide-icon name="copy" [size]="17"></lucide-icon>Copiar código</button><button type="button" class="btn btn-outline-light" (click)="rotateCode()" [disabled]="rotating"><lucide-icon name="refresh-cw" [size]="17"></lucide-icon>{{ rotating ? 'Generando…' : 'Rotar' }}</button></div></ng-container>
+          <ng-template #noCode><div class="code-dormant"><span><lucide-icon [name]="tour.status === 'completed' ? 'check-circle-2' : tour.status === 'cancelled' ? 'ban' : 'timer'" [size]="28"></lucide-icon></span><strong>{{ tour.status === 'completed' ? 'Acceso cerrado al finalizar' : tour.status === 'cancelled' ? 'Recorrido cancelado' : 'Se genera al iniciar' }}</strong><p>{{ tour.status === 'scheduled' || tour.status === 'draft' ? 'Al iniciar se emitirá automáticamente un código de 6 dígitos válido por 15 minutos.' : 'Los códigos anteriores quedaron invalidados y no permiten nuevas sesiones.' }}</p></div></ng-template>
+        </article>
+
+        <article class="card assignment-card">
+          <p class="eyebrow">Equipo autorizado</p><h2>Asignaciones</h2>
+          <div class="assigned-guide"><span class="guide-avatar">{{ tour.guideName.slice(0,1) || '?' }}</span><div><small>Guía responsable</small><strong>{{ tour.guideName || 'Sin asignar' }}</strong><span>{{ tour.guidePhone || 'Sin teléfono' }}</span></div></div>
+          <div class="field"><label for="change-guide">Reasignar guía</label><select id="change-guide" class="select" [ngModel]="tour.guideId" (ngModelChange)="changeGuide($event)" [disabled]="assignmentBusy || tour.status === 'active' || tour.status === 'completed' || tour.status === 'cancelled'"><option value="" disabled>Selecciona un guía activo</option><option *ngFor="let guide of guides" [value]="guide.uid">{{ guide.displayName }}</option></select><small *ngIf="tour.status === 'active'">No se puede cambiar el guía con el recorrido en curso.</small></div>
+          <div class="assignment-separator"></div>
+          <div class="staff-title"><div><span class="field-label">Staff de seguridad</span><small>{{ assignedStaffIds.length }} asignado(s)</small></div><lucide-icon name="users-round" [size]="19"></lucide-icon></div>
+          <div class="staff-list"><label *ngFor="let member of staff" class="staff-option" [class.checked]="isStaffAssigned(member.uid)"><input type="checkbox" [checked]="isStaffAssigned(member.uid)" (change)="toggleStaff(member.uid, $any($event.target).checked)" [disabled]="assignmentBusy || tour.status === 'completed' || tour.status === 'cancelled'" /><span class="custom-check"><lucide-icon name="check" [size]="13"></lucide-icon></span><span class="staff-avatar">{{ member.displayName.slice(0,1) }}</span><span><strong>{{ member.displayName }}</strong><small>{{ member.email }}</small></span></label><p class="fine-print" *ngIf="!staff.length">No hay usuarios de staff activos. Créalos desde Equipo.</p></div>
+        </article>
+
+        <article class="card schedule-card">
+          <p class="eyebrow">Bitácora operativa</p><h2>Línea de tiempo</h2>
+          <ol><li><i></i><div><small>Creado</small><strong>{{ displayDate(tour.createdAt) }}</strong></div></li><li class="active"><i></i><div><small>{{ tour.status === 'active' ? 'Inicio real' : 'Inicio programado' }}</small><strong>{{ displayDate(tour.startAt) }}</strong></div></li><li [class.complete]="tour.status === 'completed'"><i></i><div><small>{{ tour.status === 'completed' ? 'Finalización real' : 'Finalización estimada' }}</small><strong>{{ displayDate(tour.endedAt || tour.endAt) }}</strong></div></li></ol>
+        </article>
+      </aside>
+    </section>
+  </ng-container>
+</div>
+
+<app-modal [open]="!!actionDialog" (closed)="actionDialog = null" size="narrow" [closeOnBackdrop]="!actionBusy" [eyebrow]="actionDialog === 'start' ? 'Activar operación' : actionDialog === 'finish' ? 'Cerrar recorrido' : 'Cancelar recorrido'" [title]="actionDialog === 'start' ? '¿Iniciar este recorrido ahora?' : actionDialog === 'finish' ? '¿Finalizar el recorrido?' : '¿Cancelar este recorrido?'">
+  <div class="confirm-content" [class.danger]="actionDialog !== 'start'"><span><lucide-icon [name]="actionDialog === 'start' ? 'play' : actionDialog === 'finish' ? 'square' : 'ban'" [size]="27"></lucide-icon></span><div><p *ngIf="actionDialog === 'start'">La hora de inicio real será la de ahora. Se habilitará el acceso de turistas y se generará un <strong>código de 6 dígitos</strong> válido durante 15 minutos. El guía asignado podrá comenzar a transmitir GPS.</p><p *ngIf="actionDialog === 'finish'"><strong>{{ tour?.name }}</strong> dejará de aceptar ingresos, se revocarán las sesiones turistas activas y el guía ya no podrá transmitir. Los demás recorridos no se afectan.</p><p *ngIf="actionDialog === 'cancel'">El recorrido quedará cancelado de forma permanente. Si estaba activo, se cerrarán sus accesos y transmisiones. Esta acción no se puede deshacer.</p></div></div>
+  <p class="form-error" role="alert" *ngIf="actionError"><lucide-icon name="circle-alert" [size]="17"></lucide-icon><span>{{ actionError }}</span></p>
+  <div class="confirm-actions"><button type="button" class="btn btn-secondary" (click)="actionDialog = null" [disabled]="actionBusy">Volver</button><button type="button" [class]="'btn ' + (actionDialog === 'start' ? 'btn-primary' : 'btn-danger') + ' btn-lg'" (click)="confirmAction()" [disabled]="actionBusy"><span class="spinner light" *ngIf="actionBusy"></span><lucide-icon *ngIf="!actionBusy" [name]="actionDialog === 'start' ? 'play' : actionDialog === 'finish' ? 'square' : 'ban'" [size]="17"></lucide-icon>{{ actionBusy ? 'Procesando…' : actionDialog === 'start' ? 'Sí, iniciar recorrido' : actionDialog === 'finish' ? 'Sí, finalizar' : 'Sí, cancelar' }}</button></div>
+</app-modal>
+
+<app-modal [open]="participantsOpen" (closed)="participantsOpen = false" eyebrow="Sesiones turistas vigentes" [title]="tour?.name || 'Participantes'">
+  <div class="participant-summary"><span><lucide-icon name="users" [size]="20"></lucide-icon></span><div><strong>{{ participants.length }} turista(s) vinculado(s)</strong><p>La lista contiene sesiones temporales activas. Al salir, vencer o finalizar el recorrido, la sesión deja de aparecer.</p></div></div>
+  <div class="participant-table" *ngIf="participants.length; else noParticipants"><div *ngFor="let participant of participants"><span class="participant-avatar">{{ participant.displayName.slice(0,1).toUpperCase() }}</span><div><strong>{{ participant.displayName }}</strong><small>Se unió {{ ago(participant.joinedAt) }}</small></div><span class="chip success">Sesión activa</span><small>Vence {{ clock(participant.expiresAt) }}</small></div></div>
+  <ng-template #noParticipants><app-empty-state icon="users" title="Todavía no hay turistas vinculados" body="Cuando el recorrido esté activo, comparte el código temporal con el grupo. Las nuevas sesiones aparecerán aquí automáticamente."></app-empty-state></ng-template>
+</app-modal>
